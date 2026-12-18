@@ -1,0 +1,43 @@
+! Fontes suavizadas (Xft)
+Xft.antialias: true
+Xft.hinting: true
+Xft.hintstyle: hintslight
+Xft.rgba: none
+Xft.dpi: 96
+
+! Terminal xterm - tema escuro Nord
+XTerm*faceName: DejaVu Sans Mono
+XTerm*faceSize: 11
+XTerm*geometry: 100x30
+XTerm*internalBorder: 10
+XTerm*scrollBar: false
+XTerm*saveLines: 5000
+XTerm*termName: xterm-256color
+XTerm*utf8: 1
+XTerm*background: #2e3440
+XTerm*foreground: #d8dee9
+XTerm*cursorColor: #88c0d0
+XTerm*color0:  #3b4252
+XTerm*color1:  #bf616a
+XTerm*color2:  #a3be8c
+XTerm*color3:  #ebcb8b
+XTerm*color4:  #81a1c1
+XTerm*color5:  #b48ead
+XTerm*color6:  #88c0d0
+XTerm*color7:  #e5e9f0
+XTerm*color8:  #4c566a
+XTerm*color9:  #bf616a
+XTerm*color10: #a3be8c
+XTerm*color11: #ebcb8b
+XTerm*color12: #81a1c1
+XTerm*color13: #b48ead
+XTerm*color14: #8fbcbb
+XTerm*color15: #eceff4
+
+! Relógio e calculadora no mesmo tom
+XClock*background: #2e3440
+XClock*foreground: #88c0d0
+XClock*hands: #eceff4
+XClock*highlight: #88c0d0
+XCalc*background: #3b4252
+XCalc*foreground: #eceff4

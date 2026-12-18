@@ -1,0 +1,22 @@
+[begin] (MINIX 3)
+  [exec] (Terminal) {xterm}
+  [exec] (Navegador Dillo) {dillo}
+  [exec] (Calculadora) {xcalc}
+  [exec] (Relógio) {xclock}
+  [separator]
+  [submenu] (Sistema)
+    [exec] (Processos - top) {xterm -T Processos -e top}
+    [exec] (Uso do disco) {xterm -T Disco -hold -e df -h}
+    [exec] (Versão do sistema) {xterm -T Sistema -hold -e uname -a}
+  [end]
+  [submenu] (Aparência)
+    [stylesdir] (~/.fluxbox/styles)
+    [stylesdir] (/usr/pkg/share/fluxbox/styles)
+  [end]
+  [config] (Configurar Fluxbox)
+  [workspaces] (Áreas de trabalho)
+  [separator]
+  [reconfig] (Recarregar configuração)
+  [restart] (Reiniciar Fluxbox)
+  [exit] (Sair do modo gráfico)
+[end]

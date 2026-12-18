@@ -1,0 +1,33 @@
+session.configVersion: 13
+session.menuFile: ~/.fluxbox/menu
+session.keyFile: ~/.fluxbox/keys
+session.styleFile: ~/.fluxbox/styles/MinixNord
+session.styleOverlay: ~/.fluxbox/overlay
+session.screen0.rootCommand: feh --no-fehbg --bg-fill /root/.fluxbox/backgrounds/minix.png
+session.screen0.workspaces: 4
+session.screen0.workspaceNames: Principal,Dev,Web,Extra,
+session.screen0.toolbar.visible: true
+session.screen0.toolbar.placement: BottomCenter
+session.screen0.toolbar.widthPercent: 100
+session.screen0.toolbar.height: 30
+session.screen0.toolbar.layer: Dock
+session.screen0.toolbar.autoHide: false
+session.screen0.toolbar.tools: prevworkspace, workspacename, nextworkspace, iconbar, systemtray, clock
+session.screen0.strftimeFormat: %a %d/%m   %H:%M
+session.screen0.iconbar.mode: {static groups} (workspace)
+session.screen0.iconbar.alignment: Left
+session.screen0.iconbar.iconWidth: 220
+session.screen0.iconbar.iconTextPadding: 12
+session.screen0.iconbar.usePixmap: true
+session.screen0.focusModel: ClickFocus
+session.screen0.autoRaise: false
+session.screen0.clickRaises: true
+session.screen0.windowPlacement: RowSmartPlacement
+session.screen0.titlebar.left: Stick
+session.screen0.titlebar.right: Minimize Maximize Close
+session.screen0.tabs.intitlebar: true
+session.screen0.defaultDeco: NORMAL
+session.screen0.edgeSnapThreshold: 12
+session.screen0.opaqueMove: true
+session.screen0.showwindowposition: false
+session.screen0.menuDelay: 150

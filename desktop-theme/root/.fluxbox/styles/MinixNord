@@ -1,0 +1,97 @@
+! MinixNord - tema escuro e plano (paleta Nord) para o Fluxbox 1.3
+! Cores: fundo #2e3440/#3b4252, texto #eceff4, destaque #88c0d0, azul #5e81ac
+
+background: none
+
+! ---- Barra de tarefas ----
+toolbar: flat solid
+toolbar.color: #2e3440
+toolbar.borderWidth: 0
+toolbar.bevelWidth: 0
+toolbar.shaped: false
+toolbar.clock: flat solid
+toolbar.clock.color: #2e3440
+toolbar.clock.textColor: #eceff4
+toolbar.clock.font: -adobe-helvetica-bold-r-normal--14-*-100-100-*-*-iso8859-1
+toolbar.clock.justify: center
+toolbar.workspace: flat solid
+toolbar.workspace.color: #5e81ac
+toolbar.workspace.textColor: #eceff4
+toolbar.workspace.font: -adobe-helvetica-bold-r-normal--14-*-100-100-*-*-iso8859-1
+toolbar.workspace.justify: center
+toolbar.button: flat solid
+toolbar.button.color: #2e3440
+toolbar.button.picColor: #d8dee9
+toolbar.button.pressed: flat solid
+toolbar.button.pressed.color: #4c566a
+toolbar.iconbar.borderWidth: 0
+toolbar.iconbar.empty: flat solid
+toolbar.iconbar.empty.color: #2e3440
+toolbar.iconbar.focused: flat solid
+toolbar.iconbar.focused.color: #434c5e
+toolbar.iconbar.focused.textColor: #eceff4
+toolbar.iconbar.focused.font: -adobe-helvetica-bold-r-normal--14-*-100-100-*-*-iso8859-1
+toolbar.iconbar.focused.justify: left
+toolbar.iconbar.unfocused: flat solid
+toolbar.iconbar.unfocused.color: #2e3440
+toolbar.iconbar.unfocused.textColor: #81a1c1
+toolbar.iconbar.unfocused.font: -adobe-helvetica-medium-r-normal--14-*-100-100-*-*-iso8859-1
+toolbar.iconbar.unfocused.justify: left
+
+! ---- Menus ----
+menu.title: flat solid
+menu.title.color: #5e81ac
+menu.title.textColor: #eceff4
+menu.title.font: -adobe-helvetica-bold-r-normal--14-*-100-100-*-*-iso8859-1
+menu.title.justify: center
+menu.frame: flat solid
+menu.frame.color: #3b4252
+menu.frame.textColor: #e5e9f0
+menu.frame.disableColor: #616e88
+menu.frame.font: -adobe-helvetica-medium-r-normal--14-*-100-100-*-*-iso8859-1
+menu.frame.justify: left
+menu.hilite: flat solid
+menu.hilite.color: #88c0d0
+menu.hilite.textColor: #2e3440
+menu.bullet: triangle
+menu.bullet.position: right
+menu.borderWidth: 1
+menu.borderColor: #2e3440
+menu.bevelWidth: 6
+menu.itemHeight: 24
+menu.titleHeight: 26
+
+! ---- Janelas ----
+window.title.height: 26
+window.title.focus: flat solid
+window.title.focus.color: #3b4252
+window.title.unfocus: flat solid
+window.title.unfocus.color: #2e3440
+window.label.focus: ParentRelative
+window.label.focus.textColor: #eceff4
+window.label.unfocus: ParentRelative
+window.label.unfocus.textColor: #616e88
+window.font: -adobe-helvetica-bold-r-normal--14-*-100-100-*-*-iso8859-1
+window.justify: center
+window.button.focus: ParentRelative
+window.button.focus.picColor: #d8dee9
+window.button.unfocus: ParentRelative
+window.button.unfocus.picColor: #4c566a
+window.button.pressed: flat solid
+window.button.pressed.color: #bf616a
+window.button.pressed.picColor: #eceff4
+window.handle.focus: flat solid
+window.handle.focus.color: #3b4252
+window.handle.unfocus: flat solid
+window.handle.unfocus.color: #2e3440
+window.handleWidth: 4
+window.grip.focus: flat solid
+window.grip.focus.color: #88c0d0
+window.grip.unfocus: flat solid
+window.grip.unfocus.color: #3b4252
+window.frame.focusColor: #88c0d0
+window.frame.unfocusColor: #2e3440
+window.borderWidth: 1
+window.borderColor: #2e3440
+window.bevelWidth: 4
+window.roundCorners: TopLeft TopRight
