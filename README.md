@@ -64,11 +64,20 @@ Notas sobre o build:
 
 ## Usando a VM
 
-`./run.sh` abre o QEMU numa janela. Faça login como `root` (sem senha no
-console) e rode `startx` para a interface gráfica. Para desligar, use
+`./run.sh` abre o QEMU numa janela. Faça login como `root` (a imagem
+recém-gerada não tem senha; depois do `passwd` da configuração abaixo, ela
+passa a valer também no console) e rode `startx` para a interface gráfica. Para desligar, use
 `shutdown -h now`. Nunca mate o QEMU com o MINIX ligado: o disco fica sujo.
 
 - Usa emulação TCG por padrão. `ACCEL=kvm ./run.sh` para testar com KVM.
+- Placa de vídeo: VESA por padrão. Com `VGA=vmware ./run.sh` e, no MINIX,
+  `startx -- -config /root/vmware.conf` (arquivo em
+  `desktop-theme/root/vmware.conf`), o X usa o driver `vmware`, que é de
+  15% a 36% mais rápido no `x11perf`. Limitações: sem aceleração Render/3D
+  (exigem um driver de GPU no sistema), cursor por software (o cursor por
+  hardware não aparece na janela do QEMU) e console com cores trocadas
+  depois de sair do X. O driver só carrega com `Load "vgahw"`
+  ([#388](https://github.com/Stichting-MINIX-Research-Foundation/minix/issues/388)).
 - Telnet da VM em `127.0.0.1:2323` (só localhost).
 - Monitor do QEMU em `.qemu-monitor.sock`.
 
