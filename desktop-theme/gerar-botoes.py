@@ -13,8 +13,8 @@ from PIL import Image, ImageDraw
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SAIDA = os.path.join(AQUI, "root/.fluxbox/styles/MinixNord/pixmaps")
 
-# window.title.height (34) - 2 * window.bevelWidth (4)
-TAM = 26
+# window.title.height (42) - 2 * window.bevelWidth (4)
+TAM = 34
 K = TAM / 18          # os traços foram desenhados para 18 px
 ESCALA = 8
 
