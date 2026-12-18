@@ -77,8 +77,9 @@ passa a valer também no console) e rode `startx` para a interface gráfica. Par
   (este exige `ahci=yes` no boot).
 - `tools/vm/bench.sh` mede CPU e disco dentro da VM, para comparar configurações.
 - Placa de vídeo: VESA por padrão. Com `VGA=vmware ./run.sh` e, no MINIX,
-  `startx -- -config /root/vmware.conf` (arquivo em
-  `desktop-theme/root/vmware.conf`), o X usa o driver `vmware`, que é de
+  `startx -- -config vmware.conf` (arquivo em `/etc/X11/vmware.conf`, cópia
+  de `desktop-theme/root/vmware.conf`; o X de um usuário comum só aceita
+  nome relativo em `-config`), o X usa o driver `vmware`, que é de
   15% a 36% mais rápido no `x11perf`. Limitações: sem aceleração Render/3D
   (exigem um driver de GPU no sistema), cursor por software (o cursor por
   hardware não aparece na janela do QEMU) e console com cores trocadas
@@ -86,6 +87,28 @@ passa a valer também no console) e rode `startx` para a interface gráfica. Par
   ([#388](https://github.com/Stichting-MINIX-Research-Foundation/minix/issues/388)).
 - Telnet da VM em `127.0.0.1:2323` (só localhost).
 - Monitor do QEMU em `.qemu-monitor.sock`.
+
+### Usuário comum e "Executar como administrador"
+
+A interface roda com um usuário comum, `usuario` (senha inicial `minix`), e
+não como root: o `Xorg` do MINIX é setuid, então funciona assim. O usuário
+está no grupo `wheel`, o que permite usar o `su`. Para criar:
+
+```sh
+useradd -m -g users -G wheel -s /bin/sh -p "$(pwhash minix)" usuario
+cd /root && tar -cf - .fluxbox .xinitrc .Xresources .config | (cd /home/usuario && tar -xf -)
+chown -R usuario:users /home/usuario
+cp /root/vmware.conf /etc/X11/
+```
+
+No console, entre como `usuario` e rode `startx` (ou
+`startx -- -config vmware.conf` com a placa VMware). Para mudar a senha:
+`passwd`.
+
+O MINIX não tem `sudo`. "Executar como administrador" (botão direito nos
+ícones da área de trabalho) e os botões Desligar e Reiniciar abrem um
+terminal pequeno em que o `su` pede a senha do root
+(`apps/iniciar/iniciar-admin`).
 
 ### Configuração dentro da VM (feita uma vez)
 
@@ -164,7 +187,8 @@ ftp -o /tmp/iniciar.tgz http://10.0.2.2:8765/iniciar-minix-i386.tgz && cd / && t
 O mesmo programa desenha os ícones da área de trabalho, listados em
 `~/.fluxbox/desktop.icons` (blocos `[Desktop Entry]` com `Icon=`, `Name=`,
 `Exec=` e `Pos=` opcional, o formato do fbdesk). Um clique seleciona e dois
-cliques abrem; arrastar muda o ícone de lugar, e a posição é gravada de volta
+cliques abrem; o botão direito mostra Abrir, Executar como administrador,
+Renomear e Remover da área de trabalho; arrastar muda o ícone de lugar, e a posição é gravada de volta
 no arquivo. Cada ícone é uma janela no fundo da pilha que copia o pedaço do
 papel de parede atrás dela (`_XROOTPMAP_ID`, publicado pelo feh) e mistura o
 PNG por cima, porque o X do MINIX não tem transparência entre janelas. Os

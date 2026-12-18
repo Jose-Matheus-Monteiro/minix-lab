@@ -18,5 +18,6 @@ install -d "$ROOT/usr/pkg/share/iniciar/icons"
 install -m 644 icons/*.png "$ROOT/usr/pkg/share/iniciar/icons/"
 install -d "$ROOT/usr/pkg/share/iniciar/icons-desktop"
 install -m 644 icons-desktop/*.png "$ROOT/usr/pkg/share/iniciar/icons-desktop/"
+install -D -m 755 iniciar-admin "$ROOT/usr/pkg/libexec/iniciar-admin"
 tar --format=ustar --owner=0 --group=0 --mode=go-w -czf iniciar-minix-i386.tgz -C "$ROOT" usr
 echo "Pacote: $D/iniciar-minix-i386.tgz"

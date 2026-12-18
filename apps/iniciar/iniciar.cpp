@@ -70,6 +70,27 @@ static void executar(const FXString& cmd){
   }
 
 
+// Roda um comando como root. Se já somos root, roda direto; senão abre um
+// terminal pequeno em que o su pede a senha (veja iniciar-admin). O comando
+// vai por variável de ambiente, para não precisar escapar aspas.
+static void executarComoAdmin(const FXString& nome,const FXString& cmd){
+  if(getuid()==0){ executar(cmd); return; }
+  if(fork()==0){
+    setsid();
+    setenv("INICIAR_CMD",cmd.text(),1);
+    setenv("INICIAR_NOME",nome.text(),1);
+    // o root precisa do cookie do X deste usuário para abrir janelas
+    if(!getenv("XAUTHORITY")){
+      FXString xa=FXSystem::getHomeDirectory()+"/.Xauthority";
+      setenv("XAUTHORITY",xa.text(),1);
+      }
+    execlp("xterm","xterm","-T","Executar como administrador","-geometry","64x6",
+           "-e","/usr/pkg/libexec/iniciar-admin",(char*)NULL);
+    _exit(127);
+    }
+  }
+
+
 // O FOX trabalha em UTF-8. O menu do Fluxbox fica em latin1; outros
 // arquivos podem estar em UTF-8. Texto que já é UTF-8 válido passa direto.
 static FXbool utf8Valido(const FXString& s){
@@ -587,7 +608,9 @@ long MenuIniciar::onEnergia(FXObject*,FXSelector sel,void*){
   else if(id==ID_REINICIAR){ titulo="Reiniciar"; pergunta="Reiniciar o MINIX agora?"; cmd="shutdown -r now"; }
   else{ titulo="Sair"; pergunta="Sair do modo gr\xC3\xA1""fico?\nOs programas abertos ser\xC3\xA3o fechados."; cmd="fluxbox-remote Exit"; }
   if(FXMessageBox::question(getApp(),MBOX_YES_NO,titulo,"%s",pergunta)==MBOX_CLICKED_YES){
-    executar(cmd);
+    // desligar e reiniciar exigem root; sair da sessão, não
+    if(id==ID_SAIR) executar(cmd);
+    else executarComoAdmin(titulo,cmd);
     }
   return 1;
   }
@@ -667,7 +690,15 @@ protected:
   FXint      inicioX,inicioY;
   IconeDesktop(){}
   void montarImagem();
+  void menuDeContexto(FXint x,FXint y);
 public:
+  enum {
+    ID_ABRIR=FXMainWindow::ID_LAST,
+    ID_ADMIN,
+    ID_RENOMEAR,
+    ID_REMOVER,
+    ID_LAST
+    };
   IconeDesktop(FXApp* a,const FXString& n,const FXString& c,const FXString& ic,const FXString& vi,FXint x,FXint y,FXFont* f);
   const FXString& getNome() const { return nome; }
   const FXString& getCmd() const { return cmd; }
@@ -679,6 +710,11 @@ public:
   long onClique(FXObject*,FXSelector,void*);
   long onMover(FXObject*,FXSelector,void*);
   long onSoltar(FXObject*,FXSelector,void*);
+  long onBotaoDireito(FXObject*,FXSelector,void*);
+  long onAbrir(FXObject*,FXSelector,void*);
+  long onAdmin(FXObject*,FXSelector,void*);
+  long onRenomear(FXObject*,FXSelector,void*);
+  long onRemover(FXObject*,FXSelector,void*);
   };
 
 FXDEFMAP(IconeDesktop) IconeDesktopMap[]={
@@ -686,6 +722,11 @@ FXDEFMAP(IconeDesktop) IconeDesktopMap[]={
   FXMAPFUNC(SEL_LEFTBUTTONPRESS,0,IconeDesktop::onClique),
   FXMAPFUNC(SEL_MOTION,0,IconeDesktop::onMover),
   FXMAPFUNC(SEL_LEFTBUTTONRELEASE,0,IconeDesktop::onSoltar),
+  FXMAPFUNC(SEL_RIGHTBUTTONRELEASE,0,IconeDesktop::onBotaoDireito),
+  FXMAPFUNC(SEL_COMMAND,IconeDesktop::ID_ABRIR,IconeDesktop::onAbrir),
+  FXMAPFUNC(SEL_COMMAND,IconeDesktop::ID_ADMIN,IconeDesktop::onAdmin),
+  FXMAPFUNC(SEL_COMMAND,IconeDesktop::ID_RENOMEAR,IconeDesktop::onRenomear),
+  FXMAPFUNC(SEL_COMMAND,IconeDesktop::ID_REMOVER,IconeDesktop::onRemover),
   };
 
 FXIMPLEMENT(IconeDesktop,FXMainWindow,IconeDesktopMap,ARRAYNUMBER(IconeDesktopMap))
@@ -844,6 +885,94 @@ long IconeDesktop::onSoltar(FXObject*,FXSelector,void*){
   getApp()->flush(true);
   montarImagem();
   update();
+  salvarIconesDesktop();
+  return 1;
+  }
+
+
+// Menu do botão direito, nas cores do tema. O FXMenuPane é um popup: abre
+// por cima de tudo e fecha ao clicar fora.
+static FXMenuCommand* itemMenu(FXMenuPane* m,const FXString& texto,FXObject* tgt,FXSelector id,FXFont* f){
+  FXMenuCommand* c=new FXMenuCommand(m,texto,NULL,tgt,id);
+  c->setBackColor(N1);
+  c->setTextColor(S2);
+  c->setSelBackColor(F3);
+  c->setSelTextColor(S2);
+  c->setFont(f);
+  return c;
+  }
+
+void IconeDesktop::menuDeContexto(FXint x,FXint y){
+  static FXFont* fonteMenu=NULL;
+  if(!fonteMenu){ fonteMenu=new FXFont(getApp(),"DejaVu Sans",10); fonteMenu->create(); }
+  static FXFont* fonteNegrito=NULL;
+  if(!fonteNegrito){ fonteNegrito=new FXFont(getApp(),"DejaVu Sans",10,FXFont::Bold); fonteNegrito->create(); }
+  FXMenuPane menu(this,POPUP_VERTICAL|FRAME_LINE);
+  menu.setBackColor(N1);
+  menu.setBorderColor(N3);
+  itemMenu(&menu,"Abrir",this,ID_ABRIR,fonteNegrito);
+  itemMenu(&menu,"Executar como administrador",this,ID_ADMIN,fonteMenu);
+  FXMenuSeparator* sep=new FXMenuSeparator(&menu);
+  sep->setBackColor(N1);
+  sep->setHiliteColor(N3);
+  sep->setShadowColor(N3);
+  itemMenu(&menu,"Renomear",this,ID_RENOMEAR,fonteMenu);
+  itemMenu(&menu,"Remover da área de trabalho",this,ID_REMOVER,fonteMenu);
+  menu.create();
+  menu.popup(NULL,x,y);
+  getApp()->runModalWhileShown(&menu);
+  }
+
+
+long IconeDesktop::onBotaoDireito(FXObject*,FXSelector,void* p){
+  FXEvent* ev=(FXEvent*)p;
+  for(size_t i=0;i<iconesDesktop.size();i++) iconesDesktop[i]->selecionar(iconesDesktop[i]==this);
+  menuDeContexto(ev->root_x,ev->root_y);
+  return 1;
+  }
+
+
+long IconeDesktop::onAbrir(FXObject*,FXSelector,void*){
+  selecionar(false);
+  executar(cmd);
+  return 1;
+  }
+
+
+long IconeDesktop::onAdmin(FXObject*,FXSelector,void*){
+  selecionar(false);
+  executarComoAdmin(nome,cmd);
+  return 1;
+  }
+
+
+long IconeDesktop::onRenomear(FXObject*,FXSelector,void*){
+  FXString novo=nome;
+  if(FXInputDialog::getString(novo,getApp(),"Renomear","Novo nome do ícone:")){
+    novo.trim();
+    if(!novo.empty() && novo!=nome){
+      nome=novo;
+      setTitle(nome);
+      update();
+      salvarIconesDesktop();
+      }
+    }
+  selecionar(false);
+  return 1;
+  }
+
+
+// Remove só o atalho: o programa continua instalado.
+long IconeDesktop::onRemover(FXObject*,FXSelector,void*){
+  FXString pergunta="Remover \""+nome+"\" da área de trabalho?\nO programa continua instalado.";
+  if(FXMessageBox::question(getApp(),MBOX_YES_NO,"Remover atalho","%s",pergunta.text())!=MBOX_CLICKED_YES){
+    selecionar(false);
+    return 1;
+    }
+  for(size_t i=0;i<iconesDesktop.size();i++){
+    if(iconesDesktop[i]==this){ iconesDesktop.erase(iconesDesktop.begin()+i); break; }
+    }
+  hide();
   salvarIconesDesktop();
   return 1;
   }

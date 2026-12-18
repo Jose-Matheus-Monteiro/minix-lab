@@ -1,0 +1,19 @@
+#!/bin/sh
+# Roda um comando como administrador (root), pedindo a senha do root.
+# O "iniciar" abre este script num xterm, com o comando em INICIAR_CMD e o
+# nome do programa em INICIAR_NOME (variáveis de ambiente, para não ter
+# problema com aspas no comando).
+#
+# O MINIX não tem sudo: quem pede a senha é o su, e o usuário precisa estar
+# no grupo wheel.
+
+echo "Abrir \"${INICIAR_NOME:-programa}\" como administrador."
+echo
+# O programa fica rodando depois que o su e este terminal terminam.
+if su root -c 'nohup sh -c "$INICIAR_CMD" >/dev/null 2>&1 &'; then
+	exit 0
+fi
+echo
+echo "Senha incorreta, ou este usuario nao esta no grupo wheel."
+sleep 3
+exit 1
