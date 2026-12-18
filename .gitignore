@@ -1,0 +1,26 @@
+# Só o que é do projeto entra no git. Ficam de fora:
+# src/ (fork do MINIX, repositório próprio), xsrc/, obj.i386/, imagens de
+# disco, backups, logs e tudo o que os scripts de ports/ baixam ou geram.
+/*
+!/.gitignore
+!/README.md
+!/run.sh
+!/tools/
+!/desktop-theme/
+!/ports/
+
+/ports/*
+!/ports/README.md
+!/ports/env.sh
+!/ports/setup.sh
+!/ports/build-fox.sh
+!/ports/build-xfe.sh
+!/ports/patches/
+!/ports/hostbin/
+!/ports/compat/
+/ports/compat/lib/
+!/ports/dbg/
+/ports/dbg/*.o
+
+__pycache__/
+*.pyc
