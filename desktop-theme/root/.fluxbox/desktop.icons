@@ -1,5 +1,6 @@
 # Ícones da área de trabalho, desenhados pelo "iniciar" (apps/iniciar).
-# Duplo clique abre. Cada ícone:
+# Duplo clique abre; arrastar muda o lugar (a posição é gravada aqui).
+# Cada ícone:
 #   [Desktop Entry]
 #   Icon=nome (de /usr/pkg/share/iniciar/icons-desktop) ou caminho de um PNG
 #   Name=texto embaixo do ícone

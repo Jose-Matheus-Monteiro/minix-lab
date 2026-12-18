@@ -46,6 +46,20 @@ static const FXint ALTURA_LISTA   = 480;
 static const char* DIR_ICONES = "/usr/pkg/share/iniciar/icons/";
 
 
+// Garante no PATH as pastas dos programas do MINIX: o iniciar pode ter
+// sido ligado por um shell sem elas (fora do .xinitrc), e aí o xfe, o
+// dillo e outros pacotes não seriam achados.
+static void ajustarPath(){
+  FXString path=FXSystem::getEnvironment("PATH");
+  const char* pastas[]={"/usr/pkg/bin","/usr/pkg/sbin","/usr/X11R7/bin","/bin","/usr/bin","/sbin","/usr/sbin"};
+  for(FXuint i=0;i<ARRAYNUMBER(pastas);i++){
+    FXString p=pastas[i];
+    if((":"+path+":").find(":"+p+":")<0) path+=(path.empty()?"":":")+p;
+    }
+  FXSystem::setEnvironment("PATH",path);
+  }
+
+
 // Roda um comando em segundo plano, sem esperar por ele.
 static void executar(const FXString& cmd){
   if(fork()==0){
@@ -643,23 +657,35 @@ protected:
   FXString   nome;
   FXString   cmd;
   FXString   arquivoIcone;
+  FXString   valorIcone;    // como está no desktop.icons (para salvar)
   FXImage*   imagem;        // papel de parede + ícone, pronto para pintar
   FXFont*    fonte;
   FXbool     selecionado;
+  FXbool     apertado;      // botão esquerdo apertado sobre o ícone
+  FXbool     arrastando;
+  FXint      pegaX,pegaY;   // onde o ícone foi pego, relativo ao canto dele
+  FXint      inicioX,inicioY;
   IconeDesktop(){}
   void montarImagem();
 public:
-  IconeDesktop(FXApp* a,const FXString& n,const FXString& c,const FXString& ic,FXint x,FXint y,FXFont* f);
+  IconeDesktop(FXApp* a,const FXString& n,const FXString& c,const FXString& ic,const FXString& vi,FXint x,FXint y,FXFont* f);
+  const FXString& getNome() const { return nome; }
+  const FXString& getCmd() const { return cmd; }
+  const FXString& getValorIcone() const { return valorIcone; }
   virtual void create();
   virtual void show();
   void selecionar(FXbool s);
   long onPaint(FXObject*,FXSelector,void*);
   long onClique(FXObject*,FXSelector,void*);
+  long onMover(FXObject*,FXSelector,void*);
+  long onSoltar(FXObject*,FXSelector,void*);
   };
 
 FXDEFMAP(IconeDesktop) IconeDesktopMap[]={
   FXMAPFUNC(SEL_PAINT,0,IconeDesktop::onPaint),
   FXMAPFUNC(SEL_LEFTBUTTONPRESS,0,IconeDesktop::onClique),
+  FXMAPFUNC(SEL_MOTION,0,IconeDesktop::onMover),
+  FXMAPFUNC(SEL_LEFTBUTTONRELEASE,0,IconeDesktop::onSoltar),
   };
 
 FXIMPLEMENT(IconeDesktop,FXMainWindow,IconeDesktopMap,ARRAYNUMBER(IconeDesktopMap))
@@ -667,9 +693,10 @@ FXIMPLEMENT(IconeDesktop,FXMainWindow,IconeDesktopMap,ARRAYNUMBER(IconeDesktopMa
 static std::vector<IconeDesktop*> iconesDesktop;
 
 
-IconeDesktop::IconeDesktop(FXApp* a,const FXString& n,const FXString& c,const FXString& ic,FXint x,FXint y,FXFont* f):
+IconeDesktop::IconeDesktop(FXApp* a,const FXString& n,const FXString& c,const FXString& ic,const FXString& vi,FXint x,FXint y,FXFont* f):
   FXMainWindow(a,n,NULL,NULL,DECOR_NONE,x,y,ICONE_LARGURA,ICONE_ALTURA,0,0,0,0,0,0),
-  nome(n),cmd(c),arquivoIcone(ic),imagem(NULL),fonte(f),selecionado(false){
+  nome(n),cmd(c),arquivoIcone(ic),valorIcone(vi),imagem(NULL),fonte(f),selecionado(false),
+  apertado(false),arrastando(false),pegaX(0),pegaY(0),inicioX(0),inicioY(0){
   }
 
 
@@ -769,13 +796,52 @@ long IconeDesktop::onPaint(FXObject*,FXSelector,void* p){
   }
 
 
+static void salvarIconesDesktop();
+
 long IconeDesktop::onClique(FXObject*,FXSelector,void* p){
   FXEvent* ev=(FXEvent*)p;
   for(size_t i=0;i<iconesDesktop.size();i++) iconesDesktop[i]->selecionar(iconesDesktop[i]==this);
   if(ev->click_count>=2){
+    apertado=false;
     selecionar(false);
     executar(cmd);
+    return 1;
     }
+  apertado=true;
+  arrastando=false;
+  pegaX=ev->win_x; pegaY=ev->win_y;
+  inicioX=ev->root_x; inicioY=ev->root_y;
+  return 1;
+  }
+
+
+// Arrastar: só começa depois de 5 px, para não confundir com um clique.
+long IconeDesktop::onMover(FXObject*,FXSelector,void* p){
+  FXEvent* ev=(FXEvent*)p;
+  if(!apertado) return 1;
+  if(!arrastando && FXABS(ev->root_x-inicioX)+FXABS(ev->root_y-inicioY)<5) return 1;
+  arrastando=true;
+  move(ev->root_x-pegaX,ev->root_y-pegaY);
+  return 1;
+  }
+
+
+// Ao soltar, encaixa numa grade de 8 px dentro da tela, refaz o fundo com
+// o pedaço novo do papel de parede e grava as posições.
+long IconeDesktop::onSoltar(FXObject*,FXSelector,void*){
+  FXbool movido=arrastando;
+  apertado=arrastando=false;
+  if(!movido) return 1;
+  FXint sw=getRoot()->getWidth(),sh=getRoot()->getHeight();
+  FXint x=((getX()+4)/8)*8,y=((getY()+4)/8)*8;
+  x=FXCLAMP(0,x,sw-ICONE_LARGURA);
+  y=FXCLAMP(0,y,sh-ICONE_ALTURA);
+  move(x,y);
+  lower();
+  getApp()->flush(true);
+  montarImagem();
+  update();
+  salvarIconesDesktop();
   return 1;
   }
 
@@ -798,10 +864,11 @@ static void criarIconesDesktop(FXApp* app){
     if(l=="[end]"){
       dentro=false;
       if(cmd.empty()) continue;
-      if(icone.find('/')<0) icone=FXString(DIR_ICONES_DESKTOP)+icone+".png";
+      FXString caminho=icone;
+      if(icone.find('/')<0) caminho=FXString(DIR_ICONES_DESKTOP)+icone+".png";
       if(px<0){ px=16; py=proximoY; }
       proximoY=FXMAX(proximoY,py+ICONE_ALTURA+8);
-      iconesDesktop.push_back(new IconeDesktop(app,nome,cmd,icone,px,py,fonte));
+      iconesDesktop.push_back(new IconeDesktop(app,nome,cmd,caminho,icone,px,py,fonte));
       continue;
       }
     FXint eq=l.find('=');
@@ -812,6 +879,36 @@ static void criarIconesDesktop(FXApp* app){
     else if(chave=="Icon") icone=valor;
     else if(chave=="Pos"){ px=FXIntVal(valor.section(' ',0)); py=FXIntVal(valor.after(' ').trim()); }
     }
+  }
+
+
+// Regrava ~/.fluxbox/desktop.icons com a posição atual de cada ícone.
+static void salvarIconesDesktop(){
+  FXString t="# Ícones da área de trabalho, desenhados pelo \"iniciar\" (apps/iniciar).\n"
+             "# Duplo clique abre; arrastar muda o lugar (a posição é gravada aqui).\n"
+             "# Cada ícone:\n"
+             "#   [Desktop Entry]\n"
+             "#   Icon=nome (de /usr/pkg/share/iniciar/icons-desktop) ou caminho de um PNG\n"
+             "#   Name=texto embaixo do ícone\n"
+             "#   Exec=comando\n"
+             "#   Pos=x y        (opcional: sem ele, os ícones descem em coluna)\n"
+             "#   [end]\n";
+  for(size_t i=0;i<iconesDesktop.size();i++){
+    IconeDesktop* d=iconesDesktop[i];
+    t+="[Desktop Entry]\n";
+    t+="Icon="+d->getValorIcone()+"\n";
+    t+="Name="+d->getNome()+"\n";
+    t+="Exec="+d->getCmd()+"\n";
+    t+=FXStringFormat("Pos=%d %d\n",d->getX(),d->getY());
+    t+="[end]\n\n";
+    }
+  FXString arquivo=FXSystem::getHomeDirectory()+"/.fluxbox/desktop.icons";
+  FXString temp=arquivo+".novo";
+  FXFile f(temp,FXIO::Writing);
+  if(!f.isOpen()) return;
+  f.writeBlock(t.text(),t.length());
+  f.close();
+  FXFile::rename(temp,arquivo);
   }
 
 
@@ -913,6 +1010,7 @@ long JanelaBotao::onIniciar(FXObject*,FXSelector,void*){
 
 int main(int argc,char* argv[]){
   signal(SIGCHLD,SIG_IGN);       // não deixa processos zumbis
+  ajustarPath();
   FXApp app("iniciar","MINIX");
   app.init(argc,argv);
   new FXToolTip(&app);

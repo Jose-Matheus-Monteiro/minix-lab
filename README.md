@@ -164,7 +164,8 @@ ftp -o /tmp/iniciar.tgz http://10.0.2.2:8765/iniciar-minix-i386.tgz && cd / && t
 O mesmo programa desenha os ícones da área de trabalho, listados em
 `~/.fluxbox/desktop.icons` (blocos `[Desktop Entry]` com `Icon=`, `Name=`,
 `Exec=` e `Pos=` opcional, o formato do fbdesk). Um clique seleciona e dois
-cliques abrem. Cada ícone é uma janela no fundo da pilha que copia o pedaço do
+cliques abrem; arrastar muda o ícone de lugar, e a posição é gravada de volta
+no arquivo. Cada ícone é uma janela no fundo da pilha que copia o pedaço do
 papel de parede atrás dela (`_XROOTPMAP_ID`, publicado pelo feh) e mistura o
 PNG por cima, porque o X do MINIX não tem transparência entre janelas. Os
 ícones de 48 px saem de `gerar-icones.py --desktop`.
