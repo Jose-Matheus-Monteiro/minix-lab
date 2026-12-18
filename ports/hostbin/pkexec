@@ -1,0 +1,4 @@
+#!/bin/sh
+# Esconde o pkexec do host durante o configure do Xfe: senão ele roda
+# "pkexec --version" no Ubuntu e liga o suporte a pkexec, que não existe no MINIX.
+exit 1
