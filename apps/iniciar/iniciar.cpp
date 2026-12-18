@@ -10,11 +10,15 @@
 //     ícones, "Todos os programas" e uma busca: digitar filtra a lista, e
 //     Enter abre o primeiro resultado (ou roda o texto como comando);
 //   - à direita, atalhos fixos e os botões Desligar, Reiniciar e Sair.
+//
+// Também desenha os ícones da área de trabalho (~/.fluxbox/desktop.icons).
 
 #include <fx.h>
 #include <FXPNGIcon.h>
+#include <FXPNGImage.h>
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
+#include <X11/Xutil.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -52,8 +56,21 @@ static void executar(const FXString& cmd){
   }
 
 
-// O menu do Fluxbox fica em latin1; o FOX trabalha em UTF-8.
-static FXString latin1(const FXString& s){
+// O FOX trabalha em UTF-8. O menu do Fluxbox fica em latin1; outros
+// arquivos podem estar em UTF-8. Texto que já é UTF-8 válido passa direto.
+static FXbool utf8Valido(const FXString& s){
+  for(FXint i=0;i<s.length();){
+    FXuchar c=(FXuchar)s[i];
+    FXint n=(c<0x80)?0:((c&0xE0)==0xC0)?1:((c&0xF0)==0xE0)?2:((c&0xF8)==0xF0)?3:-1;
+    if(n<0 || i+n>=s.length()+(n==0?1:0)) return false;
+    for(FXint k=1;k<=n;k++) if((((FXuchar)s[i+k])&0xC0)!=0x80) return false;
+    i+=n+1;
+    }
+  return true;
+  }
+
+static FXString paraUtf8(const FXString& s){
+  if(utf8Valido(s)) return s;
   FXString r;
   for(FXint i=0;i<s.length();i++){
     FXuchar c=(FXuchar)s[i];
@@ -61,6 +78,18 @@ static FXString latin1(const FXString& s){
     else{ r.append((FXchar)(0xC0|(c>>6))); r.append((FXchar)(0x80|(c&0x3F))); }
     }
   return r;
+  }
+
+
+// Lê um arquivo de texto inteiro, já em UTF-8 ("" se não existe).
+static FXString lerArquivo(const FXString& caminho){
+  FXFile f(caminho,FXIO::Reading);
+  if(!f.isOpen()) return FXString::null;
+  FXString texto;
+  texto.length((FXint)f.size());
+  f.readBlock((void*)texto.text(),texto.length());
+  f.close();
+  return paraUtf8(texto);
   }
 
 
@@ -364,14 +393,8 @@ Item* MenuIniciar::atalho(FXComposite* p,const FXString& texto,const char* icone
 
 // Lê as entradas [exec] do menu do Fluxbox, guardando o submenu de cada uma.
 void MenuIniciar::lerMenuFluxbox(){
-  FXString arquivo=FXSystem::getHomeDirectory()+"/.fluxbox/menu";
-  FXFile f(arquivo,FXIO::Reading);
-  if(!f.isOpen()) return;
-  FXString texto;
-  texto.length((FXint)f.size());
-  f.readBlock((void*)texto.text(),texto.length());
-  f.close();
-  texto=latin1(texto);
+  FXString texto=lerArquivo(FXSystem::getHomeDirectory()+"/.fluxbox/menu");
+  if(texto.empty()) return;
 
   std::vector<FXString> pilha;      // submenus abertos
   FXint n=texto.contains('\n')+1;
@@ -558,6 +581,242 @@ long MenuIniciar::onEnergia(FXObject*,FXSelector sel,void*){
 
 /*******************************************************************************/
 
+// Ícone da área de trabalho. É uma janela pequena, fora do controle do
+// gerenciador de janelas e sempre no fundo da pilha, logo acima do papel
+// de parede. Como o X não tem transparência aqui, a janela copia o pedaço
+// do papel de parede que fica atrás dela (o pixmap que o feh publica em
+// _XROOTPMAP_ID) e mistura o ícone PNG por cima, com transparência suave.
+// Um clique seleciona; dois cliques abrem.
+
+static const FXint ICONE_LARGURA = 112;
+static const FXint ICONE_ALTURA  = 96;
+static const FXint ICONE_TAM     = 48;
+static const char* DIR_ICONES_DESKTOP = "/usr/pkg/share/iniciar/icons-desktop/";
+
+// Copia uma região do papel de parede para out (FXColor, w*h).
+// Sem papel de parede publicado, usa a cor de fundo do tema.
+static void fundoDaTela(Display* d,FXint x,FXint y,FXint w,FXint h,FXColor* out){
+  for(FXint i=0;i<w*h;i++) out[i]=N0;
+  Atom a=XInternAtom(d,"_XROOTPMAP_ID",True);
+  if(a==None) return;
+  Atom tipo; int formato; unsigned long n,resto; unsigned char* dado=NULL;
+  if(XGetWindowProperty(d,DefaultRootWindow(d),a,0,1,False,XA_PIXMAP,&tipo,&formato,&n,&resto,&dado)!=Success || !dado) return;
+  Pixmap pm=*(Pixmap*)dado;
+  XFree(dado);
+  if(n!=1 || pm==None) return;
+  XImage* im=XGetImage(d,pm,x,y,w,h,AllPlanes,ZPixmap);
+  if(!im) return;
+  // XGetImage de um pixmap não traz as máscaras de cor: vêm do visual.
+  Visual* vis=DefaultVisual(d,DefaultScreen(d));
+  unsigned long m[3]={vis->red_mask,vis->green_mask,vis->blue_mask};
+  int desloc[3],bits[3];
+  for(int k=0;k<3;k++){
+    desloc[k]=0; bits[k]=0;
+    while(m[k] && !((m[k]>>desloc[k])&1)) desloc[k]++;
+    while((m[k]>>(desloc[k]+bits[k]))&1) bits[k]++;
+    }
+  for(FXint j=0;j<h;j++){
+    for(FXint i=0;i<w;i++){
+      unsigned long p=XGetPixel(im,i,j);
+      int c[3];
+      for(int k=0;k<3;k++){
+        unsigned long v=(p&m[k])>>desloc[k];
+        c[k]=bits[k]?(int)(v*255/((1UL<<bits[k])-1)):0;
+        }
+      out[j*w+i]=FXRGB(c[0],c[1],c[2]);
+      }
+    }
+  XDestroyImage(im);
+  }
+
+static FXColor misturar(FXColor fundo,FXColor cor,FXuint alfa){
+  FXuint r=(FXREDVAL(cor)*alfa+FXREDVAL(fundo)*(255-alfa))/255;
+  FXuint g=(FXGREENVAL(cor)*alfa+FXGREENVAL(fundo)*(255-alfa))/255;
+  FXuint b=(FXBLUEVAL(cor)*alfa+FXBLUEVAL(fundo)*(255-alfa))/255;
+  return FXRGB(r,g,b);
+  }
+
+
+class IconeDesktop : public FXMainWindow {
+  FXDECLARE(IconeDesktop)
+protected:
+  FXString   nome;
+  FXString   cmd;
+  FXString   arquivoIcone;
+  FXImage*   imagem;        // papel de parede + ícone, pronto para pintar
+  FXFont*    fonte;
+  FXbool     selecionado;
+  IconeDesktop(){}
+  void montarImagem();
+public:
+  IconeDesktop(FXApp* a,const FXString& n,const FXString& c,const FXString& ic,FXint x,FXint y,FXFont* f);
+  virtual void create();
+  virtual void show();
+  void selecionar(FXbool s);
+  long onPaint(FXObject*,FXSelector,void*);
+  long onClique(FXObject*,FXSelector,void*);
+  };
+
+FXDEFMAP(IconeDesktop) IconeDesktopMap[]={
+  FXMAPFUNC(SEL_PAINT,0,IconeDesktop::onPaint),
+  FXMAPFUNC(SEL_LEFTBUTTONPRESS,0,IconeDesktop::onClique),
+  };
+
+FXIMPLEMENT(IconeDesktop,FXMainWindow,IconeDesktopMap,ARRAYNUMBER(IconeDesktopMap))
+
+static std::vector<IconeDesktop*> iconesDesktop;
+
+
+IconeDesktop::IconeDesktop(FXApp* a,const FXString& n,const FXString& c,const FXString& ic,FXint x,FXint y,FXFont* f):
+  FXMainWindow(a,n,NULL,NULL,DECOR_NONE,x,y,ICONE_LARGURA,ICONE_ALTURA,0,0,0,0,0,0),
+  nome(n),cmd(c),arquivoIcone(ic),imagem(NULL),fonte(f),selecionado(false){
+  }
+
+
+// Fundo (papel de parede, ou realce se selecionado) + ícone com alfa.
+void IconeDesktop::montarImagem(){
+  FXint w=ICONE_LARGURA,h=ICONE_ALTURA;
+  FXColor* px;
+  FXMALLOC(&px,FXColor,w*h);
+  fundoDaTela((Display*)getApp()->getDisplay(),getX(),getY(),w,h,px);
+  if(selecionado){
+    for(FXint i=0;i<w*h;i++) px[i]=misturar(px[i],F3,110);
+    }
+  FXPNGImage png(getApp(),NULL,IMAGE_KEEP);
+  FXFileStream s;
+  if(s.open(arquivoIcone,FXStreamLoad)){
+    png.loadPixels(s);
+    s.close();
+    FXint iw=png.getWidth(),ih=png.getHeight();
+    FXint ox=(w-iw)/2,oy=8;
+    const FXColor* ip=png.getData();
+    for(FXint j=0;j<ih && oy+j<h;j++){
+      for(FXint i=0;i<iw && ox+i<w;i++){
+        FXColor c=ip[j*iw+i];
+        FXuint a=FXALPHAVAL(c);
+        if(a) px[(oy+j)*w+ox+i]=misturar(px[(oy+j)*w+ox+i],c,a);
+        }
+      }
+    }
+  if(imagem){
+    imagem->setData(px,IMAGE_OWNED,w,h);
+    imagem->render();
+    }
+  else{
+    imagem=new FXImage(getApp(),px,IMAGE_OWNED|IMAGE_KEEP,w,h);
+    imagem->create();
+    }
+  }
+
+
+void IconeDesktop::create(){
+  FXMainWindow::create();
+  fonte->create();
+  XSetWindowAttributes attr;
+  attr.override_redirect=True;
+  XChangeWindowAttributes((Display*)getApp()->getDisplay(),id(),CWOverrideRedirect,&attr);
+  montarImagem();
+  }
+
+
+// Fica no fundo da pilha: qualquer janela aberta passa por cima.
+void IconeDesktop::show(){
+  FXMainWindow::show();
+  lower();
+  }
+
+
+void IconeDesktop::selecionar(FXbool s){
+  if(s==selecionado) return;
+  selecionado=s;
+  montarImagem();
+  update();
+  }
+
+
+long IconeDesktop::onPaint(FXObject*,FXSelector,void* p){
+  FXEvent* ev=(FXEvent*)p;
+  FXDCWindow dc(this,ev);
+  if(imagem) dc.drawImage(imagem,0,0);
+  // Nome em até duas linhas, centralizado, com sombra para ler sobre
+  // qualquer papel de parede.
+  dc.setFont(fonte);
+  FXString linhas[2];
+  FXint nl=0;
+  FXString resto=nome;
+  while(!resto.empty() && nl<2){
+    FXString linha=resto;
+    if(fonte->getTextWidth(linha)>ICONE_LARGURA-8){
+      FXint corte=-1;
+      for(FXint k=0;k<resto.length();k++){
+        if(resto[k]==' ' && fonte->getTextWidth(resto.left(k))<=ICONE_LARGURA-8) corte=k;
+        }
+      if(corte>0) linha=resto.left(corte);
+      }
+    linhas[nl++]=linha;
+    resto=resto.mid(linha.length(),resto.length()).trim();
+    }
+  FXint y=8+ICONE_TAM+4+fonte->getFontAscent();
+  for(FXint k=0;k<nl;k++){
+    FXint x=(ICONE_LARGURA-fonte->getTextWidth(linhas[k]))/2;
+    dc.setForeground(FXRGB(0,0,0));
+    dc.drawText(x+1,y+1,linhas[k]);
+    dc.setForeground(S2);
+    dc.drawText(x,y,linhas[k]);
+    y+=fonte->getFontHeight();
+    }
+  return 1;
+  }
+
+
+long IconeDesktop::onClique(FXObject*,FXSelector,void* p){
+  FXEvent* ev=(FXEvent*)p;
+  for(size_t i=0;i<iconesDesktop.size();i++) iconesDesktop[i]->selecionar(iconesDesktop[i]==this);
+  if(ev->click_count>=2){
+    selecionar(false);
+    executar(cmd);
+    }
+  return 1;
+  }
+
+
+// Lê ~/.fluxbox/desktop.icons (formato do fbdesk: blocos [Desktop Entry]
+// com Icon=, Name=, Exec= e Pos= opcional) e cria os ícones.
+static void criarIconesDesktop(FXApp* app){
+  FXString texto=lerArquivo(FXSystem::getHomeDirectory()+"/.fluxbox/desktop.icons");
+  if(texto.empty()) return;
+  FXFont* fonte=new FXFont(app,"DejaVu Sans",9,FXFont::Bold);
+  FXint n=texto.contains('\n')+1;
+  FXString nome,cmd,icone;
+  FXint px=-1,py=-1,proximoY=16;
+  FXbool dentro=false;
+  for(FXint i=0;i<n;i++){
+    FXString l=texto.section('\n',i).trim();
+    if(l.empty() || l[0]=='#') continue;
+    if(l=="[Desktop Entry]"){ dentro=true; nome=cmd=icone=FXString::null; px=py=-1; continue; }
+    if(!dentro) continue;
+    if(l=="[end]"){
+      dentro=false;
+      if(cmd.empty()) continue;
+      if(icone.find('/')<0) icone=FXString(DIR_ICONES_DESKTOP)+icone+".png";
+      if(px<0){ px=16; py=proximoY; }
+      proximoY=FXMAX(proximoY,py+ICONE_ALTURA+8);
+      iconesDesktop.push_back(new IconeDesktop(app,nome,cmd,icone,px,py,fonte));
+      continue;
+      }
+    FXint eq=l.find('=');
+    if(eq<0) continue;
+    FXString chave=l.left(eq).trim(),valor=l.mid(eq+1,l.length()).trim();
+    if(chave=="Name") nome=valor;
+    else if(chave=="Exec") cmd=valor;
+    else if(chave=="Icon") icone=valor;
+    else if(chave=="Pos"){ px=FXIntVal(valor.section(' ',0)); py=FXIntVal(valor.after(' ').trim()); }
+    }
+  }
+
+
+/*******************************************************************************/
+
 class JanelaBotao : public FXMainWindow {
   FXDECLARE(JanelaBotao)
 protected:
@@ -658,7 +917,9 @@ int main(int argc,char* argv[]){
   app.init(argc,argv);
   new FXToolTip(&app);
   JanelaBotao* w=new JanelaBotao(&app);
+  criarIconesDesktop(&app);
   app.create();
+  for(size_t i=0;i<iconesDesktop.size();i++) iconesDesktop[i]->show();
   w->show();
   return app.run();
   }

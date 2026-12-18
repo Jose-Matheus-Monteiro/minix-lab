@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # Gera os ícones do menu Iniciar (paleta MinixNord) em icons/.
-# Uso: python3 gerar-icones.py   (precisa do Pillow e da fonte DejaVu no host)
+# Uso: python3 gerar-icones.py            ícones do menu (PNG, em icons/)
+#      python3 gerar-icones.py --desktop  ícones da área de trabalho (48 px, com
+#                                         transparência suave, em icons-desktop/)
+# Precisa do Pillow e da fonte DejaVu no host.
 #
 # O FOX 1.6 não mistura transparência parcial: cada pixel é opaco ou
 # transparente. Por isso a silhueta de cada ícone é desenhada sem
@@ -19,6 +22,8 @@ F0, F1, F2, F3 = "#8fbcbb", "#88c0d0", "#81a1c1", "#5e81ac"
 VERMELHO, LARANJA, AMARELO, VERDE = "#bf616a", "#d08770", "#ebcb8b", "#a3be8c"
 
 ESCALA = 4  # desenha em 4x e reduz, para suavizar os detalhes
+BINARIO = True    # transparência só total ou nenhuma (ícones do FOX)
+# O tamanho final é t * ESCALA / 4: com ESCALA 6, um ícone de 32 sai com 48.
 
 
 def novo(t):
@@ -34,8 +39,12 @@ def r(v):
 
 
 def salvar(img, nome, t):
+    t = int(round(t * ESCALA / 4))
     img = img.resize((t, t), Image.LANCZOS)
-    # silhueta binária: o FOX não faz mistura parcial
+    if not BINARIO:
+        img.save(os.path.join(SAIDA, nome + ".png"))
+        return
+    # silhueta binária: os ícones do FOX não fazem mistura parcial
     px = img.load()
     for y in range(t):
         for x in range(t):
@@ -196,9 +205,16 @@ def logo():
 
 
 if __name__ == "__main__":
+    import sys
+    if "--desktop" in sys.argv:
+        ESCALA, BINARIO = 6, False
+        SAIDA = os.path.join(AQUI, "icons-desktop")
+        icones = (terminal, pasta, editor, navegador, disco)
+    else:
+        icones = (terminal, pasta, editor, imagem, navegador, calculadora, relogio,
+                  processos, disco, info, programa, usuario, desligar, reiniciar,
+                  sair, logo)
     os.makedirs(SAIDA, exist_ok=True)
-    for f in (terminal, pasta, editor, imagem, navegador, calculadora, relogio,
-              processos, disco, info, programa, usuario, desligar, reiniciar,
-              sair, logo):
+    for f in icones:
         f()
     print("ícones em", SAIDA)

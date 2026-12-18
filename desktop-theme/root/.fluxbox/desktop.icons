@@ -1,0 +1,37 @@
+# Ícones da área de trabalho, desenhados pelo "iniciar" (apps/iniciar).
+# Duplo clique abre. Cada ícone:
+#   [Desktop Entry]
+#   Icon=nome (de /usr/pkg/share/iniciar/icons-desktop) ou caminho de um PNG
+#   Name=texto embaixo do ícone
+#   Exec=comando
+#   Pos=x y        (opcional: sem ele, os ícones descem em coluna)
+#   [end]
+[Desktop Entry]
+Icon=pasta
+Name=Pasta pessoal
+Exec=xfe "$HOME"
+[end]
+
+[Desktop Entry]
+Icon=disco
+Name=Computador
+Exec=xfe /
+[end]
+
+[Desktop Entry]
+Icon=terminal
+Name=Terminal
+Exec=xterm
+[end]
+
+[Desktop Entry]
+Icon=editor
+Name=Editor de texto
+Exec=xfw
+[end]
+
+[Desktop Entry]
+Icon=navegador
+Name=Navegador
+Exec=dillo
+[end]
