@@ -7,8 +7,8 @@ session.screen0.rootCommand: feh --no-fehbg --bg-fill /root/.fluxbox/backgrounds
 session.screen0.workspaces: 4
 session.screen0.workspaceNames: Principal,Dev,Web,Extra,
 session.screen0.toolbar.visible: true
-session.screen0.toolbar.placement: BottomCenter
-session.screen0.toolbar.widthPercent: 100
+session.screen0.toolbar.placement: BottomRight
+session.screen0.toolbar.widthPercent: 94
 session.screen0.toolbar.height: 30
 session.screen0.toolbar.layer: Dock
 session.screen0.toolbar.autoHide: false
@@ -31,3 +31,4 @@ session.screen0.edgeSnapThreshold: 12
 session.screen0.opaqueMove: true
 session.screen0.showwindowposition: false
 session.screen0.menuDelay: 150
+session.screen0.allowRemoteActions: true

@@ -8,6 +8,7 @@
 !/tools/
 !/desktop-theme/
 !/ports/
+!/apps/
 
 /ports/*
 !/ports/README.md
@@ -21,6 +22,9 @@
 /ports/compat/lib/
 !/ports/dbg/
 /ports/dbg/*.o
+
+# binários compilados dos programas próprios
+/apps/iniciar/iniciar
 
 __pycache__/
 *.pyc

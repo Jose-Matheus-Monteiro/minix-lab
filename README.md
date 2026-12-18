@@ -20,6 +20,7 @@ os ports de programas e a documentação.
 | X11 nativo (Xorg + driver VESA) | ✅ |
 | Desktop Fluxbox com tema próprio (MinixNord) | ✅ |
 | Gerenciador de arquivos Xfe 2.2.0 (porte novo) | ✅ |
+| Botão Iniciar na barra de tarefas (`apps/iniciar`) | ✅ |
 | Boot com KVM | ✅ com a correção no kernel ([PR #389](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/389)), de 6 a 20× mais rápido que TCG |
 
 ## Estrutura
@@ -32,6 +33,7 @@ run.sh          liga a VM no QEMU
 tools/          controle da VM pelo host (telnet, monitor do QEMU, HTTP)
 desktop-theme/  tema MinixNord para o Fluxbox (arquivos que vão para a VM)
 ports/          compilação cruzada de programas para o MINIX (FOX + Xfe)
+apps/           programas próprios para o desktop (iniciar)
 ```
 
 ## Como montar do zero
@@ -116,6 +118,22 @@ ftp -o /tmp/tema.tgz http://10.0.2.2:8765/tema.tgz && cd / && tar -xzf /tmp/tema
 
 O arquivo `root/.fluxbox/menu` precisa ficar em latin1. O papel de parede é
 gerado por `desktop-theme/gerar-wallpaper.py`.
+
+## Botão Iniciar
+
+O Fluxbox 1.3.2 não aceita botões na barra de tarefas. `apps/iniciar` é um
+programa FOX que desenha o botão "Iniciar" no canto inferior esquerdo; a barra
+do Fluxbox ocupa os outros 94% da largura, alinhada à direita (no `init` do
+tema). O `.xinitrc` do tema liga o botão junto com a sessão.
+
+```sh
+apps/iniciar/build.sh          # precisa do FOX: ports/build-fox.sh
+# no MINIX:
+ftp -o /tmp/iniciar http://10.0.2.2:8765/iniciar && install -m 755 /tmp/iniciar /usr/pkg/bin/
+```
+
+Hoje o botão abre o menu do próprio Fluxbox (`fluxbox-remote RootMenu`, que
+exige `allowRemoteActions: true` no `init`).
 
 ## Ports
 
