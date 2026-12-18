@@ -697,6 +697,9 @@ IconeDesktop::IconeDesktop(FXApp* a,const FXString& n,const FXString& c,const FX
   FXMainWindow(a,n,NULL,NULL,DECOR_NONE,x,y,ICONE_LARGURA,ICONE_ALTURA,0,0,0,0,0,0),
   nome(n),cmd(c),arquivoIcone(ic),valorIcone(vi),imagem(NULL),fonte(f),selecionado(false),
   apertado(false),arrastando(false),pegaX(0),pegaY(0),inicioX(0),inicioY(0){
+  // Uma janela principal do FOX sem filhos só pede ao X os eventos de
+  // clique e de movimento depois de habilitada.
+  enable();
   }
 
 
