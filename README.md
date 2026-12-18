@@ -20,7 +20,7 @@ os ports de programas e a documentação.
 | X11 nativo (Xorg + driver VESA) | ✅ |
 | Desktop Fluxbox com tema próprio (MinixNord) | ✅ |
 | Gerenciador de arquivos Xfe 2.2.0 (porte novo) | ✅ |
-| Botão Iniciar na barra de tarefas (`apps/iniciar`) | ✅ |
+| Menu Iniciar em duas colunas, com busca (`apps/iniciar`) | ✅ |
 | Boot com KVM | ✅ com a correção no kernel ([PR #389](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/389)), de 6 a 20× mais rápido que TCG |
 
 ## Estrutura
@@ -119,21 +119,36 @@ ftp -o /tmp/tema.tgz http://10.0.2.2:8765/tema.tgz && cd / && tar -xzf /tmp/tema
 O arquivo `root/.fluxbox/menu` precisa ficar em latin1. O papel de parede é
 gerado por `desktop-theme/gerar-wallpaper.py`.
 
-## Botão Iniciar
+## Menu Iniciar
 
 O Fluxbox 1.3.2 não aceita botões na barra de tarefas. `apps/iniciar` é um
 programa FOX que desenha o botão "Iniciar" no canto inferior esquerdo; a barra
 do Fluxbox ocupa os outros 94% da largura, alinhada à direita (no `init` do
 tema). O `.xinitrc` do tema liga o botão junto com a sessão.
 
+O menu tem duas colunas:
+
+- **esquerda:** os programas do `~/.fluxbox/menu` (as entradas `[exec]`), com
+  ícone escolhido pelo comando. "Todos os programas" mostra também os
+  submenus, com o nome de cada um. A busca filtra enquanto se digita; Enter
+  abre o primeiro resultado ou, se não houver nenhum, roda o texto como
+  comando;
+- **direita:** atalhos fixos (pasta pessoal, `/`, terminal, processos, o menu
+  clássico do Fluxbox e "Sobre o MINIX") e os botões Desligar, Reiniciar e
+  Sair, que pedem confirmação.
+
+Para acrescentar um programa, basta uma linha `[exec]` no menu do Fluxbox. Os
+ícones são desenhados por `apps/iniciar/gerar-icones.py` e ficam em
+`/usr/pkg/share/iniciar/icons`.
+
 ```sh
 apps/iniciar/build.sh          # precisa do FOX: ports/build-fox.sh
 # no MINIX:
-ftp -o /tmp/iniciar http://10.0.2.2:8765/iniciar && install -m 755 /tmp/iniciar /usr/pkg/bin/
+ftp -o /tmp/iniciar.tgz http://10.0.2.2:8765/iniciar-minix-i386.tgz && cd / && tar -xzf /tmp/iniciar.tgz
 ```
 
-Hoje o botão abre o menu do próprio Fluxbox (`fluxbox-remote RootMenu`, que
-exige `allowRemoteActions: true` no `init`).
+"Menu clássico" e "Sair" usam o `fluxbox-remote`, que exige
+`allowRemoteActions: true` no `init`.
 
 ## Ports
 

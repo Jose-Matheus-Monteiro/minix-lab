@@ -25,6 +25,7 @@
 
 # binários compilados dos programas próprios
 /apps/iniciar/iniciar
+/apps/iniciar/*.tgz
 
 __pycache__/
 *.pyc
