@@ -13,8 +13,9 @@ from PIL import Image, ImageDraw
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SAIDA = os.path.join(AQUI, "root/.fluxbox/styles/MinixNord/pixmaps")
 
-# window.title.height (26) - 2 * window.bevelWidth (4)
-TAM = 18
+# window.title.height (34) - 2 * window.bevelWidth (4)
+TAM = 26
+K = TAM / 18          # os traços foram desenhados para 18 px
 ESCALA = 8
 
 TITULO_FOCO = "#3b4252"     # window.title.focus.color
@@ -33,16 +34,16 @@ def botao(fundo, bolinha, desenho, cor_desenho):
     s = TAM * ESCALA
     img = Image.new("RGB", (s, s), fundo)
     d = ImageDraw.Draw(img)
-    m = 1 * ESCALA
+    m = 1.5 * K * ESCALA
     d.ellipse([m, m, s - m, s - m], fill=bolinha)
-    w = int(1.4 * ESCALA)
+    w = int(1.4 * K * ESCALA)
     c = s / 2
-    k = 3.2 * ESCALA          # meio-tamanho do símbolo
+    k = 3.2 * K * ESCALA      # meio-tamanho do símbolo
     if desenho == "fechar":
         d.line([c - k, c - k, c + k, c + k], fill=cor_desenho, width=w)
         d.line([c - k, c + k, c + k, c - k], fill=cor_desenho, width=w)
     elif desenho == "minimizar":
-        d.line([c - k, c + 0.5 * ESCALA, c + k, c + 0.5 * ESCALA], fill=cor_desenho, width=w)
+        d.line([c - k, c + 0.5 * K * ESCALA, c + k, c + 0.5 * K * ESCALA], fill=cor_desenho, width=w)
     elif desenho == "maximizar":
         d.rectangle([c - k, c - k, c + k, c + k], outline=cor_desenho, width=w)
     return img.resize((TAM, TAM), Image.LANCZOS)
