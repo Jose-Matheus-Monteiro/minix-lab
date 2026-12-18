@@ -1,0 +1,3 @@
+# Servidores X que o xdm abre (só a tela local :0).
+# Xserver-minix escolhe a configuração conforme a placa de vídeo.
+:0 local /etc/X11/xdm/Xserver-minix :0

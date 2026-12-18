@@ -1,0 +1,10 @@
+# /usr/etc/rc.local: comandos locais do boot, lido por /usr/etc/rc.
+# Este arquivo é lido logo no começo do boot; por isso a tela de login
+# gráfica (xdm) espera alguns segundos para o resto do sistema subir.
+case "$1" in
+start)
+	if [ -x /usr/X11R7/bin/xdm ]; then
+		( sleep 8; /usr/X11R7/bin/xdm ) </dev/null >/dev/null 2>&1 &
+	fi
+	;;
+esac

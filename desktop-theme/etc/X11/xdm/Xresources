@@ -1,0 +1,46 @@
+! Aparência da tela de login (xdm), tema MinixNord.
+! Imagens geradas por desktop-theme/gerar-login.py.
+! Este arquivo é lido em latin1, como os recursos do X.
+
+Xcursor.theme: whiteglass
+
+xlogin*login.translations: #override \
+        Ctrl<Key>R: abort-display()\n\
+        <Key>F1: set-session-argument(failsafe) finish-field()\n\
+        <Key>Delete: delete-character()\n\
+        <Key>Left: move-backward-character()\n\
+        <Key>Right: move-forward-character()\n\
+        <Key>Home: move-to-begining()\n\
+        <Key>End: move-to-end()\n\
+        Ctrl<Key>KP_Enter: set-session-argument(failsafe) finish-field()\n\
+        <Key>KP_Enter: set-session-argument() finish-field()\n\
+        Ctrl<Key>Return: set-session-argument(failsafe) finish-field()\n\
+        <Key>Return: set-session-argument() finish-field()
+
+xlogin*greeting: MINIX 3
+xlogin*unsecureGreeting: MINIX 3
+xlogin*namePrompt: Usuário:\040
+xlogin*passwdPrompt: Senha:\040
+xlogin*fail: Usuário ou senha incorretos
+
+xlogin*greetFace:  DejaVu Sans-24:bold
+xlogin*face:       DejaVu Sans-14
+xlogin*promptFace: DejaVu Sans-14:bold
+xlogin*failFace:   DejaVu Sans-12:bold
+
+xlogin*background:  #3b4252
+xlogin*foreground:  #eceff4
+xlogin*greetColor:  #88c0d0
+xlogin*promptColor: #d8dee9
+xlogin*failColor:   #bf616a
+
+xlogin*borderWidth: 0
+xlogin*frameWidth: 0
+xlogin*innerFramesWidth: 1
+xlogin*sepWidth: 0
+xlogin*shdColor: #2e3440
+xlogin*hiColor: #4c566a
+
+xlogin*logoFileName: /etc/X11/xdm/minix/logo.xpm
+xlogin*logoPadding: 16
+xlogin*useShape: false

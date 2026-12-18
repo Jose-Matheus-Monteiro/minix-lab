@@ -101,14 +101,30 @@ chown -R usuario:users /home/usuario
 cp /root/vmware.conf /etc/X11/
 ```
 
-No console, entre como `usuario` e rode `startx` (ou
-`startx -- -config vmware.conf` com a placa VMware). Para mudar a senha:
-`passwd`.
+A VM abre direto na tela de login gráfica (abaixo); o `startx` pelo console
+continua funcionando (`startx -- -config vmware.conf` com a placa VMware).
+Para mudar a senha: `passwd`.
 
 O MINIX não tem `sudo`. "Executar como administrador" (botão direito nos
 ícones da área de trabalho) e os botões Desligar e Reiniciar abrem um
 terminal pequeno em que o `su` pede a senha do root
 (`apps/iniciar/iniciar-admin`).
+
+### Tela de login
+
+O boot termina numa tela de login gráfica: o `xdm`, que já vem no X do
+MINIX, tematizado em `desktop-theme/etc/X11/xdm/`. Sair da sessão volta
+para ela.
+
+- `usr/etc/rc.local` liga o xdm no boot (o MINIX lê esse arquivo cedo, por
+  isso ele espera 8 s);
+- `Xserver-minix` escolhe a configuração do X pela placa: VMware SVGA
+  (PCI `15AD:0405`) usa `/etc/X11/vmware.conf`; outra placa, VESA;
+- `Xsetup_0` põe o papel de parede; `Xresources` define a caixa (latin1);
+- `~/.xsession` de cada usuário roda o mesmo `.xinitrc` do `startx`;
+- as imagens saem de `desktop-theme/gerar-login.py`.
+
+Para voltar ao login pelo console, apague `/usr/etc/rc.local`.
 
 ### Configuração dentro da VM (feita uma vez)
 

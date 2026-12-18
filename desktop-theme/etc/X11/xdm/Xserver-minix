@@ -1,0 +1,8 @@
+#!/bin/sh
+# Liga o X com a configuração certa para a placa de vídeo da VM:
+# VMware SVGA (QEMU -vga vmware, PCI 15AD:0405) usa /etc/X11/vmware.conf;
+# qualquer outra placa usa a detecção automática (VESA).
+if grep -q '15AD:0405' /proc/pci 2>/dev/null && [ -f /etc/X11/vmware.conf ]; then
+	exec /usr/X11R7/bin/X -config vmware.conf "$@"
+fi
+exec /usr/X11R7/bin/X "$@"
