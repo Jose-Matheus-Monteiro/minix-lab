@@ -1,5 +1,8 @@
 [begin] (MINIX 3)
   [exec] (Terminal) {xterm}
+  [exec] (Arquivos - Xfe) {xfe}
+  [exec] (Editor de texto) {xfw}
+  [exec] (Visualizador de imagens) {xfi}
   [exec] (Navegador Dillo) {dillo}
   [exec] (Calculadora) {xcalc}
   [exec] (Relógio) {xclock}

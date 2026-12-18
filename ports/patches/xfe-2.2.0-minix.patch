@@ -1,0 +1,182 @@
+--- a/src/foxhacks.cpp
++++ b/src/foxhacks.cpp
+@@ -28,7 +28,11 @@
+ // The vendor key is not used anymore
+ 
+ #define DESKTOP         "xferc"
++#ifdef __minix
++#define REGISTRYPATH    "/etc:/usr/share:/usr/local/share:/usr/pkg/share"
++#else
+ #define REGISTRYPATH    "/etc:/usr/share:/usr/local/share"
++#endif
+ 
+ // Bookmark edits hold their own lock and explicitly replace the shared section.
+ static FXRegistry* bookmarkwriter = NULL;
+--- a/src/HistInputDialog.cpp
++++ b/src/HistInputDialog.cpp
+@@ -5,7 +5,9 @@
+ 
+ #include <fx.h>
+ #include <fxkeys.h>
++#ifndef __minix
+ #include <gio/gdesktopappinfo.h>
++#endif
+ 
+ #include "xfedefs.h"
+ #include "icons.h"
+@@ -255,6 +257,9 @@
+     input->setText(FXString::null);
+     applications->show();
+ 
++#ifndef __minix
++    // MINIX: no GIO/GLib and no .desktop files, so there are no
++    // applications to suggest; the user types a custom command instead.
+     GFile* file = g_file_new_for_path(pathname.text());
+     GFileInfo* info = g_file_query_info(file, G_FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE,
+                                         G_FILE_QUERY_INFO_NONE, NULL, NULL);
+@@ -404,6 +409,9 @@
+         g_object_unref(info);
+     }
+     g_object_unref(file);
++#else
++    (void)scalefrac;
++#endif
+     if (applications->getNumItems() == 0 && defaultCommand.empty())
+     {
+         int index = applications->appendItem(_("No applications found. Enter a custom command."));
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -388,9 +388,9 @@
+     textdomain(PACKAGE);
+ #endif
+ 
+-#if defined(__FreeBSD__)
++#if defined(__FreeBSD__) || defined(__minix)
+     FXuint pkg_format;
+-    pkg_format = OTHER_PKG;
++    pkg_format = OTHER_PKG;  // MINIX: pkgsrc, neither deb nor rpm
+ #endif
+ 
+ #if defined(linux)
+--- a/src/Places.cpp
++++ b/src/Places.cpp
+@@ -38,7 +38,8 @@
+         FXString directory = xdgconfighome + PATHSEPSTRING XFECONFIGPATH;
+         if (!xf_isdirectory(directory))
+         {
+-            FXDir::create(directory);
++            // Create intermediate directories too (e.g. ~/.config on a fresh account)
++            xf_mkpath(directory.text(), 0755);
+         }
+         FXString pathname = directory + PATHSEPSTRING "bookmarks.lock";
+         fd = open(pathname.text(), O_CREAT | O_RDWR, 0600);
+--- a/src/xfedefs.h
++++ b/src/xfedefs.h
+@@ -406,7 +406,7 @@
+ // Macro to add parentheses before and after a given string
+ #define PARS(s)    ((FXString)" (" + (s) + (FXString)")")
+ 
+-#if defined(__FreeBSD__)
++#if defined(__FreeBSD__) || defined(__minix)
+ #define OTHER_PKG    2
+ #endif
+ 
+--- a/src/xfeutils.cpp
++++ b/src/xfeutils.cpp
+@@ -1232,6 +1232,22 @@
+         }
+         buffer.resize(buffer.size() * 2);
+     }
++#elif defined(__minix)
++    // No /proc/self/exe: resolve argv[0] (via PATH if needed) to the executable's full path
++    (void)errno;
++    {
++        FXString p = path;
++        if (p.find('/') < 0)
++        {
++            p = FXPath::search(FXSystem::getExecPath(), p);
++        }
++        if (p.empty())
++        {
++            goto err;
++        }
++        execpath = xf_realpath(FXPath::absolute(p));
++        return execpath;
++    }
+ #else
+     char abs_exe_path[MAXPATHLEN] = "";
+     int ret;
+--- a/st/st.c
++++ b/st/st.c
+@@ -33,6 +33,34 @@
+ #include <libutil.h>
+ #endif
+ 
++#ifdef __minix
++/* MINIX has no pselect(): emulate it with sigprocmask() + select().
++ * Not atomic with respect to signals, which is acceptable for st. */
++#include <signal.h>
++#include <sys/select.h>
++static int
++minix_pselect(int n, fd_set *r, fd_set *w, fd_set *e,
++              const struct timespec *ts, const sigset_t *mask)
++{
++	struct timeval tv, *tvp = NULL;
++	sigset_t old;
++	int rv;
++
++	if (ts) {
++		tv.tv_sec = ts->tv_sec;
++		tv.tv_usec = ts->tv_nsec / 1000;
++		tvp = &tv;
++	}
++	if (mask)
++		sigprocmask(SIG_SETMASK, mask, &old);
++	rv = select(n, r, w, e, tvp);
++	if (mask)
++		sigprocmask(SIG_SETMASK, &old, NULL);
++	return rv;
++}
++#define pselect minix_pselect
++#endif
++
+ /* Arbitrary sizes */
+ #define UTF_INVALID   0xFFFD
+ #define UTF_SIZ       4
+--- a/st/x.c
++++ b/st/x.c
+@@ -118,6 +118,34 @@
+ /* config.h for applying patches and the configuration. */
+ #include "config.h"
+ 
++#ifdef __minix
++/* MINIX has no pselect(): emulate it with sigprocmask() + select().
++ * Not atomic with respect to signals, which is acceptable for st. */
++#include <signal.h>
++#include <sys/select.h>
++static int
++minix_pselect(int n, fd_set *r, fd_set *w, fd_set *e,
++              const struct timespec *ts, const sigset_t *mask)
++{
++	struct timeval tv, *tvp = NULL;
++	sigset_t old;
++	int rv;
++
++	if (ts) {
++		tv.tv_sec = ts->tv_sec;
++		tv.tv_usec = ts->tv_nsec / 1000;
++		tvp = &tv;
++	}
++	if (mask)
++		sigprocmask(SIG_SETMASK, mask, &old);
++	rv = select(n, r, w, e, tvp);
++	if (mask)
++		sigprocmask(SIG_SETMASK, &old, NULL);
++	return rv;
++}
++#define pselect minix_pselect
++#endif
++
+ /* XEMBED messages */
+ #define XEMBED_FOCUS_IN  4
+ #define XEMBED_FOCUS_OUT 5
