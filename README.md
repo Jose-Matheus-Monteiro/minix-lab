@@ -119,6 +119,15 @@ ftp -o /tmp/tema.tgz http://10.0.2.2:8765/tema.tgz && cd / && tar -xzf /tmp/tema
 O arquivo `root/.fluxbox/menu` precisa ficar em latin1. O papel de parede é
 gerado por `desktop-theme/gerar-wallpaper.py`.
 
+Os botões redondos da barra de título (minimizar, maximizar e fechar, no
+estilo do Ubuntu) são XPM gerados por `desktop-theme/gerar-botoes.py`: o
+Fluxbox do MINIX não tem imlib2, então só lê XPM e sem transparência parcial.
+Por isso cada botão já vem desenhado sobre a cor da barra de título; se mudar
+essa cor no `theme.cfg`, gere os botões de novo.
+
+Numa VM com o tema antigo, `styles/MinixNord` era um arquivo e agora é uma
+pasta: apague-o antes de extrair (`rm /root/.fluxbox/styles/MinixNord`).
+
 ## Menu Iniciar
 
 O Fluxbox 1.3.2 não aceita botões na barra de tarefas. `apps/iniciar` é um
