@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Liga o MINIX no QEMU, pelo bootloader da imagem (janela gráfica).
 # Login: root (sem senha na imagem nova; com a senha, se definida com passwd). Interface gráfica: startx. Desligar: shutdown -h now
-# Sem KVM de propósito: com KVM o MINIX trava sob I/O de disco pesado.
-# Para testar com KVM mesmo assim: ACCEL=kvm ./run.sh
+# Usa KVM por padrão. Exige o kernel com a correção do travamento em halt_cpu
+# (branch evolucao do fork, PR Stichting-MINIX-Research-Foundation/minix#389):
+# com o kernel original, o MINIX trava sob KVM em I/O de disco pesado.
+# Sem KVM (emulação, bem mais lenta): ACCEL=tcg ./run.sh
 # Placa de vídeo emulada: VGA=std (padrão, driver vesa no X) ou VGA=vmware
 # (driver vmware do X: aceleração 2D e cursor por hardware).
+# Controlador de disco: DISK=ide (padrão, driver at_wini), DISK=virtio
+# (driver virtio_blk, detectado sozinho) ou DISK=ahci (exige ahci=yes no boot).
 cd "$(dirname "$0")"
 # Se for chamado de dentro do VS Code (snap), remove as variáveis que fazem o
 # QEMU carregar bibliotecas GTK/glibc do snap e quebrar.
@@ -17,9 +21,16 @@ fi
 # Monitor do QEMU em .qemu-monitor.sock (para automação: sendkey, screendump).
 # Telnet do MINIX acessível só em localhost:2323.
 rm -f .qemu-monitor.sock
-exec qemu-system-i386 -accel "${ACCEL:-tcg}" -m 1024M \
+IMG=src/minix_x86.img
+case "${DISK:-ide}" in
+  ide)    DRIVE=(-drive "file=$IMG,format=raw,if=ide") ;;
+  virtio) DRIVE=(-drive "file=$IMG,format=raw,if=virtio") ;;
+  ahci)   DRIVE=(-drive "file=$IMG,format=raw,if=none,id=d0" -device ahci,id=ahci -device ide-hd,drive=d0,bus=ahci.0) ;;
+  *) echo "DISK deve ser ide, virtio ou ahci" >&2; exit 1 ;;
+esac
+exec qemu-system-i386 -accel "${ACCEL:-kvm}" -m 1024M \
   -display gtk,zoom-to-fit=on -vga "${VGA:-std}" \
-  -drive file=src/minix_x86.img,format=raw,if=ide \
+  "${DRIVE[@]}" \
   -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2323-:23 -device e1000,netdev=n0 \
   -monitor unix:.qemu-monitor.sock,server,nowait \
   "$@"

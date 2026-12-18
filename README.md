@@ -20,7 +20,7 @@ os ports de programas e a documentação.
 | X11 nativo (Xorg + driver VESA) | ✅ |
 | Desktop Fluxbox com tema próprio (MinixNord) | ✅ |
 | Gerenciador de arquivos Xfe 2.2.0 (porte novo) | ✅ |
-| Boot com KVM | ⚠️ trava sob I/O de disco pesado (em investigação; usar TCG) |
+| Boot com KVM | ✅ com a correção no kernel ([PR #389](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/389)), de 6 a 20× mais rápido que TCG |
 
 ## Estrutura
 
@@ -69,7 +69,11 @@ recém-gerada não tem senha; depois do `passwd` da configuração abaixo, ela
 passa a valer também no console) e rode `startx` para a interface gráfica. Para desligar, use
 `shutdown -h now`. Nunca mate o QEMU com o MINIX ligado: o disco fica sujo.
 
-- Usa emulação TCG por padrão. `ACCEL=kvm ./run.sh` para testar com KVM.
+- Usa KVM por padrão (precisa do kernel do fork; o original trava sob KVM).
+  `ACCEL=tcg ./run.sh` para usar emulação.
+- Controlador de disco: `DISK=ide` (padrão), `DISK=virtio` ou `DISK=ahci`
+  (este exige `ahci=yes` no boot).
+- `tools/vm/bench.sh` mede CPU e disco dentro da VM, para comparar configurações.
 - Placa de vídeo: VESA por padrão. Com `VGA=vmware ./run.sh` e, no MINIX,
   `startx -- -config /root/vmware.conf` (arquivo em
   `desktop-theme/root/vmware.conf`), o X usa o driver `vmware`, que é de
@@ -124,8 +128,6 @@ cd ports && ./setup.sh && ./build-fox.sh && ./build-xfe.sh
 
 ## Próximos passos
 
-- Investigar o travamento com KVM (suspeita: interrupções perdidas no driver
-  IDE `at_wini`).
 - Aumentar as partições da imagem: a raiz (onde fica `/root`) tem só 128 MB,
   e `/usr`, onde vão os pacotes, 1,8 GB.
 - Primeiras mudanças no sistema: syscall nova, escalonador, driver NVMe.
