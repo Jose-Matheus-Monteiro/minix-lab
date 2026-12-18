@@ -122,9 +122,12 @@ gerado por `desktop-theme/gerar-wallpaper.py`.
 ## Menu Iniciar
 
 O Fluxbox 1.3.2 não aceita botões na barra de tarefas. `apps/iniciar` é um
-programa FOX que desenha o botão "Iniciar" no canto inferior esquerdo; a barra
-do Fluxbox ocupa os outros 94% da largura, alinhada à direita (no `init` do
-tema). O `.xinitrc` do tema liga o botão junto com a sessão.
+programa FOX que desenha o botão "Iniciar" encostado na barra; por padrão a
+barra ocupa 94% da largura, alinhada à direita, e o botão fica no espaço livre
+à esquerda. A cada segundo o botão confere onde a barra está e se muda junto
+se ela trocar de lugar ou de altura (pelo menu de configuração da barra, por
+exemplo); o menu abre para o lado onde há espaço. O `.xinitrc` do tema liga o
+botão junto com a sessão.
 
 O menu tem duas colunas:
 

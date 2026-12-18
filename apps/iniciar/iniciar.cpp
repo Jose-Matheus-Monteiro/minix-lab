@@ -1,8 +1,9 @@
 // iniciar: botão e menu "Iniciar" para o desktop Fluxbox do MINIX 3.
 //
 // O Fluxbox 1.3.2 não aceita botões na barra de tarefas. Então este programa
-// cria uma janela pequena, sem moldura, no canto inferior esquerdo, ao lado
-// da barra (que fica com 94% da largura, alinhada à direita).
+// cria uma janela pequena, sem moldura, encostada na barra (que fica com 94%
+// da largura, alinhada à direita). A cada segundo ele confere onde a barra
+// está e se muda junto, se ela trocar de lugar ou de altura.
 //
 // Clicar no botão abre um menu em duas colunas:
 //   - à esquerda, os programas do menu do Fluxbox (~/.fluxbox/menu), com
@@ -13,6 +14,7 @@
 #include <fx.h>
 #include <FXPNGIcon.h>
 #include <X11/Xlib.h>
+#include <X11/Xatom.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -30,8 +32,9 @@ static const FXColor F1 = FXRGB(0x88,0xc0,0xd0);
 static const FXColor F3 = FXRGB(0x5e,0x81,0xac);
 static const FXColor VERMELHO = FXRGB(0xbf,0x61,0x6a);
 
-static const FXint ALTURA_BARRA   = 30;   // session.screen0.toolbar.height
-static const FXint LARGURA_BARRA  = 94;   // session.screen0.toolbar.widthPercent
+static const FXint ALTURA_PADRAO  = 40;   // session.screen0.toolbar.height
+static const FXint LARGURA_BOTAO  = 116;  // largura com o texto "Iniciar"
+static const FXint LARGURA_MINIMA = 100;  // abaixo disso, só o ícone
 static const FXint LARGURA_ESQ    = 300;  // coluna dos programas
 static const FXint LARGURA_DIR    = 200;  // coluna dos atalhos
 static const FXint ALTURA_LISTA   = 480;
@@ -58,6 +61,35 @@ static FXString latin1(const FXString& s){
     else{ r.append((FXchar)(0xC0|(c>>6))); r.append((FXchar)(0x80|(c&0x3F))); }
     }
   return r;
+  }
+
+
+// Acha a barra do Fluxbox: uma janela do próprio Fluxbox (mesmo cliente X
+// da janela _NET_SUPPORTING_WM_CHECK), visível, fina e encostada numa borda
+// da tela. A barra não tem nome nem classe, por isso a busca é por forma.
+static FXbool acharBarra(Display* d,FXint sw,FXint sh,FXint& x,FXint& y,FXint& w,FXint& h){
+  Window raiz=DefaultRootWindow(d);
+  Atom chk=XInternAtom(d,"_NET_SUPPORTING_WM_CHECK",True);
+  if(chk==None) return false;
+  Atom tipo; int formato; unsigned long n,resto; unsigned char* dado=NULL;
+  if(XGetWindowProperty(d,raiz,chk,0,1,False,XA_WINDOW,&tipo,&formato,&n,&resto,&dado)!=Success || !dado) return false;
+  Window wm=*(Window*)dado;
+  XFree(dado);
+  if(n!=1) return false;
+  const unsigned long MASCARA_CLIENTE=0x1FFFFF;   // resource_mask usual do Xlib
+  Window r,pai,*filhos=NULL; unsigned int nf=0;
+  if(!XQueryTree(d,raiz,&r,&pai,&filhos,&nf)) return false;
+  FXbool achou=false;
+  for(unsigned int i=0;i<nf && !achou;i++){
+    if((filhos[i]&~MASCARA_CLIENTE)!=(wm&~MASCARA_CLIENTE)) continue;
+    XWindowAttributes a;
+    if(!XGetWindowAttributes(d,filhos[i],&a) || a.map_state!=IsViewable) continue;
+    FXbool horizontal=a.width>=sw/3 && a.height<=100 && (a.y<=2 || a.y+a.height>=sh-2);
+    FXbool vertical=a.height>=sh/3 && a.width<=100 && (a.x<=2 || a.x+a.width>=sw-2);
+    if(horizontal || vertical){ x=a.x; y=a.y; w=a.width; h=a.height; achou=true; }
+    }
+  if(filhos) XFree(filhos);
+  return achou;
   }
 
 
@@ -198,6 +230,8 @@ protected:
   FXFont*          fonte;
   FXFont*          fonteNegrito;
   FXbool           todos;
+  FXint            ax,ay,aw,ah;   // retângulo do botão, onde o menu se apoia
+  FXbool           lateral;       // barra vertical: o menu abre ao lado
   MenuIniciar(){}
   void lerMenuFluxbox();
   void filtrar();
@@ -221,7 +255,7 @@ public:
     ID_LAST
     };
   MenuIniciar(FXWindow* dono);
-  void abrir();
+  void abrir(FXint bx,FXint by,FXint bw,FXint bh,FXbool barraVertical);
   virtual void popdown();
   long onPrograma(FXObject*,FXSelector,void*);
   long onBuscaMudou(FXObject*,FXSelector,void*);
@@ -246,6 +280,8 @@ FXIMPLEMENT(MenuIniciar,FXPopup,MenuIniciarMap,ARRAYNUMBER(MenuIniciarMap))
 MenuIniciar::MenuIniciar(FXWindow* dono):FXPopup(dono,POPUP_VERTICAL|FRAME_LINE){
   FXApp* a=getApp();
   todos=false;
+  ax=ay=aw=ah=0;
+  lateral=false;
   fonte=new FXFont(a,"DejaVu Sans",10);
   fonteNegrito=new FXFont(a,"DejaVu Sans",10,FXFont::Bold);
   setBorderColor(N3);
@@ -406,23 +442,37 @@ void MenuIniciar::filtrar(){
   }
 
 
-// Encosta o menu no canto inferior esquerdo, logo acima do botão.
+// Apoia o menu no botão, para o lado onde há espaço: acima se o botão está
+// na metade de baixo da tela, abaixo se está em cima; ao lado se a barra é
+// vertical.
 void MenuIniciar::ajustar(){
   FXint w=getDefaultWidth();
   FXint h=getDefaultHeight();
+  FXint sw=getRoot()->getWidth();
   FXint sh=getRoot()->getHeight();
-  position(0,sh-ALTURA_BARRA-h,w,h);
+  FXint x,y;
+  if(lateral && ax<=2){ x=ax+aw; y=ay; }
+  else if(lateral){ x=ax-w; y=ay; }
+  else{
+    x=ax;
+    y=(ay+ah/2>sh/2)?ay-h:ay+ah;
+    }
+  if(x+w>sw) x=sw-w;
+  if(y+h>sh) y=sh-h;
+  if(x<0) x=0;
+  if(y<0) y=0;
+  position(x,y,w,h);
   }
 
 
-void MenuIniciar::abrir(){
+void MenuIniciar::abrir(FXint bx,FXint by,FXint bw,FXint bh,FXbool barraVertical){
+  ax=bx; ay=by; aw=bw; ah=bh; lateral=barraVertical;
   todos=false;
   busca->setText(FXString::null);
   filtrar();
   create();
-  FXint w=getDefaultWidth();
-  FXint h=getDefaultHeight();
-  popup(NULL,0,getRoot()->getHeight()-ALTURA_BARRA-h,w,h);
+  ajustar();
+  popup(NULL,getX(),getY(),getWidth(),getHeight());
   // Popups não recebem foco do gerenciador de janelas: prende o teclado
   // para a busca funcionar.
   grabKeyboard();
@@ -512,16 +562,21 @@ class JanelaBotao : public FXMainWindow {
   FXDECLARE(JanelaBotao)
 protected:
   MenuIniciar* menu;
+  Item*        botao;
+  FXbool       vertical;     // a barra do Fluxbox está de pé (Left/Right)
   JanelaBotao(){}
+  void acompanharBarra();
 public:
-  enum { ID_INICIAR=FXMainWindow::ID_LAST };
+  enum { ID_INICIAR=FXMainWindow::ID_LAST, ID_VIGIAR };
   JanelaBotao(FXApp* a);
   virtual void create();
   long onIniciar(FXObject*,FXSelector,void*);
+  long onVigiar(FXObject*,FXSelector,void*);
   };
 
 FXDEFMAP(JanelaBotao) JanelaBotaoMap[]={
   FXMAPFUNC(SEL_COMMAND,JanelaBotao::ID_INICIAR,JanelaBotao::onIniciar),
+  FXMAPFUNC(SEL_TIMEOUT,JanelaBotao::ID_VIGIAR,JanelaBotao::onVigiar),
   };
 
 FXIMPLEMENT(JanelaBotao,FXMainWindow,JanelaBotaoMap,ARRAYNUMBER(JanelaBotaoMap))
@@ -529,31 +584,70 @@ FXIMPLEMENT(JanelaBotao,FXMainWindow,JanelaBotaoMap,ARRAYNUMBER(JanelaBotaoMap))
 
 JanelaBotao::JanelaBotao(FXApp* a):FXMainWindow(a,"Iniciar",NULL,NULL,DECOR_NONE,0,0,1,1,0,0,0,0,0,0){
   setBackColor(N0);
-  Item* b=new Item(this," Iniciar",carregarIcone(a,"logo"),this,ID_INICIAR,F3,FXRGB(0x6f,0x93,0xbd),S2,
+  vertical=false;
+  Item* b=botao=new Item(this," Iniciar",carregarIcone(a,"logo"),this,ID_INICIAR,F3,FXRGB(0x6f,0x93,0xbd),S2,
                    ICON_BEFORE_TEXT|JUSTIFY_CENTER_X|JUSTIFY_CENTER_Y|LAYOUT_FILL_X|LAYOUT_FILL_Y,2);
   b->setFont(new FXFont(a,"DejaVu Sans",10,FXFont::Bold));
   menu=new MenuIniciar(this);
   }
 
 
-// Posiciona no canto inferior esquerdo e tira a janela do controle do
-// gerenciador de janelas (override-redirect): sem moldura, sem entrada na
-// barra de tarefas e sem roubar o foco.
+// Tira a janela do controle do gerenciador de janelas (override-redirect):
+// sem moldura, sem entrada na barra de tarefas e sem roubar o foco.
 void JanelaBotao::create(){
-  FXint sw=getRoot()->getWidth();
   FXint sh=getRoot()->getHeight();
-  FXint w=sw-(sw*LARGURA_BARRA)/100;
-  position(0,sh-ALTURA_BARRA,w,ALTURA_BARRA);
+  position(0,sh-ALTURA_PADRAO,LARGURA_BOTAO,ALTURA_PADRAO);   // até achar a barra
   FXMainWindow::create();
   XSetWindowAttributes attr;
   attr.override_redirect=True;
   XChangeWindowAttributes((Display*)getApp()->getDisplay(),id(),CWOverrideRedirect,&attr);
+  acompanharBarra();
+  getApp()->addTimeout(this,ID_VIGIAR,1000);
+  }
+
+
+// Encosta o botão na barra, onde quer que ela esteja:
+//  - barra horizontal: mesma altura e linha, no espaço livre à esquerda
+//    dela (ou à direita, se a barra encosta na esquerda); se a barra ocupa
+//    a largura toda, o botão fica por cima da ponta esquerda;
+//  - barra vertical: quadrado, logo acima dela (ou por cima do topo).
+void JanelaBotao::acompanharBarra(){
+  FXint sw=getRoot()->getWidth();
+  FXint sh=getRoot()->getHeight();
+  FXint tx,ty,tw,th;
+  if(!acharBarra((Display*)getApp()->getDisplay(),sw,sh,tx,ty,tw,th)) return;
+  FXint x,y,w,h;
+  vertical=(tw<th);
+  if(!vertical){
+    // usa o espaço livre à esquerda da barra; se não houver, o da direita
+    FXint livreEsq=tx, livreDir=sw-(tx+tw);
+    h=th; y=ty;
+    if(livreEsq>=40){ w=FXMIN(livreEsq,LARGURA_BOTAO); x=tx-w; }
+    else if(livreDir>=40){ w=FXMIN(livreDir,LARGURA_BOTAO); x=tx+tw; }
+    else{ w=LARGURA_BOTAO; x=0; }
+    }
+  else{
+    w=h=tw; x=tx;
+    y=(ty>=h)?ty-h:ty;
+    }
+  botao->setText(w>=LARGURA_MINIMA?" Iniciar":"");
+  if(x!=getX() || y!=getY() || w!=getWidth() || h!=getHeight()){
+    position(x,y,w,h);
+    }
+  raise();
+  }
+
+
+long JanelaBotao::onVigiar(FXObject*,FXSelector,void*){
+  if(!menu->shown()) acompanharBarra();
+  getApp()->addTimeout(this,ID_VIGIAR,1000);
+  return 1;
   }
 
 
 long JanelaBotao::onIniciar(FXObject*,FXSelector,void*){
   if(menu->shown()) menu->popdown();
-  else menu->abrir();
+  else menu->abrir(getX(),getY(),getWidth(),getHeight(),vertical);
   return 1;
   }
 
