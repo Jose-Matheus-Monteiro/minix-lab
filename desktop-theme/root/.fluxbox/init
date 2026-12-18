@@ -12,7 +12,7 @@ session.screen0.toolbar.widthPercent: 94
 session.screen0.toolbar.height: 30
 session.screen0.toolbar.layer: Dock
 session.screen0.toolbar.autoHide: false
-session.screen0.toolbar.tools: iconbar, systemtray, clock
+session.screen0.toolbar.tools: iconbar, prevworkspace, workspacename, nextworkspace, systemtray, clock
 session.screen0.strftimeFormat: %a %d/%m   %H:%M
 session.screen0.iconbar.mode: {static groups} (workspace)
 session.screen0.iconbar.alignment: Left
