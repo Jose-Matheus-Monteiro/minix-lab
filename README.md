@@ -1,0 +1,122 @@
+# minix-lab
+
+Projeto pessoal para evoluir o [MINIX 3](https://www.minix3.org/): compilar o
+sistema em máquinas atuais, deixá-lo usável no dia a dia e, a partir daí, mexer
+no próprio sistema (kernel, servidores, drivers).
+
+O código do MINIX fica num fork separado, na branch
+[`evolucao`](https://github.com/Jose-Matheus-Monteiro/minix/tree/evolucao).
+Este repositório guarda o resto: scripts para rodar a VM, o tema do desktop,
+os ports de programas e a documentação.
+
+![](https://img.shields.io/badge/MINIX-3.4.0-blue) ![](https://img.shields.io/badge/arch-i386-lightgrey)
+
+## Situação
+
+| Item | Estado |
+|---|---|
+| Build do MINIX num Ubuntu 24.04 (GCC 13) | ✅ com 2 correções (no fork) |
+| Boot no QEMU, rede, telnet | ✅ |
+| X11 nativo (Xorg + driver VESA) | ✅ |
+| Desktop Fluxbox com tema próprio (MinixNord) | ✅ |
+| Gerenciador de arquivos Xfe 2.2.0 (porte novo) | ✅ |
+| Boot com KVM | ⚠️ trava sob I/O de disco pesado (em investigação; usar TCG) |
+
+## Estrutura
+
+```
+src/            fork do MINIX (branch evolucao)  — não versionado aqui
+xsrc/           código do X11 do MINIX (branch 3.4.0) — não versionado aqui
+obj.i386/       saída do build — não versionado
+run.sh          liga a VM no QEMU
+tools/          controle da VM pelo host (telnet, monitor do QEMU, HTTP)
+desktop-theme/  tema MinixNord para o Fluxbox (arquivos que vão para a VM)
+ports/          compilação cruzada de programas para o MINIX (FOX + Xfe)
+```
+
+## Como montar do zero
+
+Testado num Ubuntu 24.04 (x86_64), GCC 13, 12 núcleos. O primeiro build leva
+de 30 a 60 minutos.
+
+```sh
+mkdir MINIX && cd MINIX
+git clone https://github.com/Jose-Matheus-Monteiro/minix-lab.git .
+git clone -b evolucao https://github.com/Jose-Matheus-Monteiro/minix.git src
+git clone -b 3.4.0 https://github.com/Stichting-MINIX-Research-Foundation/xsrc.git xsrc
+
+cd src
+HOST_CFLAGS="-O -fcommon" HOST_CXXFLAGS="-O -std=gnu++11 -fcommon" JOBS=$(nproc) \
+  bash releasetools/x86_hdimage.sh -X ../xsrc -x
+cd ..
+./run.sh
+```
+
+Notas sobre o build:
+
+- `-fcommon` é necessário porque o GCC 10+ mudou o padrão para `-fno-common`
+  e algumas ferramentas antigas do host dependem do comportamento anterior.
+  Se trocar as flags, apague `obj.i386/tools/<ferramenta>`, porque o configure
+  guarda as flags em cache.
+- Em build incremental com X11, se faltarem pastas em `usr/X11R7`, rode
+  `nbmake-i386 MKX11=yes DESTDIR=.../obj.i386/destdir.i386 distrib-dirs`
+  a partir de `src/etc/mtree`.
+
+## Usando a VM
+
+`./run.sh` abre o QEMU numa janela. Faça login como `root` (sem senha no
+console) e rode `startx` para a interface gráfica. Para desligar, use
+`shutdown -h now`. Nunca mate o QEMU com o MINIX ligado: o disco fica sujo.
+
+- Usa emulação TCG por padrão. `ACCEL=kvm ./run.sh` para testar com KVM.
+- Telnet da VM em `127.0.0.1:2323` (só localhost).
+- Monitor do QEMU em `.qemu-monitor.sock`.
+
+### Configuração dentro da VM (feita uma vez)
+
+A imagem gerada pelo build vem crua. O que foi configurado nela:
+
+```sh
+echo dhcp > /etc/ifconfig.em0                 # rede
+# /etc/inetd.conf: descomentar a linha do telnet
+# /etc/ttys: marcar pts/0..7 como "secure" (login do root via telnet)
+passwd                                        # telnet exige senha; tools/vm-sh.py lê $MINIX_ROOT_PW
+pkg_add http://www.minix3.org/pkgsrc/packages/3.4.0/i386/All/pkgin-0.9.4nb3.tgz   # ou a versão listada no repositório
+pkgin update && pkgin install fluxbox feh dejavu-ttf liberation-ttf dillo
+```
+
+Regenerar a imagem com o build apaga essa configuração. Faça backup da imagem
+configurada (`cp --sparse=always src/minix_x86.img ...`) com a VM pausada ou
+desligada.
+
+## Tema do desktop
+
+`desktop-theme/` espelha a VM a partir de `/`: `root/` vai para `/root` e
+`etc/` vai para `/etc`. Para aplicar, gere um tar e baixe dentro da VM:
+
+```sh
+tar --format=ustar --owner=0 --group=0 --mode=go-w -czf out/tema.tgz -C desktop-theme .
+tools/serve.sh &                                   # serve out/ em 127.0.0.1:8765
+# no MINIX:
+ftp -o /tmp/tema.tgz http://10.0.2.2:8765/tema.tgz && cd / && tar -xzf /tmp/tema.tgz
+```
+
+O arquivo `root/.fluxbox/menu` precisa ficar em latin1. O papel de parede é
+gerado por `desktop-theme/gerar-wallpaper.py`.
+
+## Ports
+
+Veja [ports/README.md](ports/README.md). Resumo: FOX Toolkit 1.6.59 e Xfe
+2.2.0, compilados no host com o compilador cruzado do MINIX:
+
+```sh
+cd ports && ./setup.sh && ./build-fox.sh && ./build-xfe.sh
+```
+
+## Próximos passos
+
+- Investigar o travamento com KVM (suspeita: interrupções perdidas no driver
+  IDE `at_wini`).
+- Aumentar as partições da imagem: a raiz (onde fica `/root`) tem só 128 MB,
+  e `/usr`, onde vão os pacotes, 1,8 GB.
+- Primeiras mudanças no sistema: syscall nova, escalonador, driver NVMe.
