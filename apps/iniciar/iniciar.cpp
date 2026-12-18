@@ -407,15 +407,21 @@ MenuIniciar::MenuIniciar(FXWindow* dono):FXPopup(dono,POPUP_VERTICAL|FRAME_LINE)
   atalho(dir,"Menu cl\xC3\xA1ssico","programa",ID_CLASSICO);
   atalho(dir,"Sobre o MINIX","info",ID_SOBRE);
 
-  FXHorizontalFrame* energia=new FXHorizontalFrame(dir,LAYOUT_FILL_X|LAYOUT_BOTTOM,0,0,0,0,0,0,0,0,4,0);
+  // Energia: botões com texto, para não confundir Reiniciar com Sair.
+  // Embaixo, Desligar ocupa a largura toda; acima dele, Reiniciar e Sair.
+  FXVerticalFrame* energia=new FXVerticalFrame(dir,LAYOUT_FILL_X|LAYOUT_BOTTOM,0,0,0,0,0,0,0,0,0,4);
   energia->setBackColor(N1);
-  Item* b=new Item(energia,"Desligar",carregarIcone(a,"desligar"),this,ID_DESLIGAR,F3,VERMELHO,S2,LAYOUT_FILL_X|ICON_BEFORE_TEXT|JUSTIFY_CENTER_X,5);
+  FXHorizontalFrame* linha=new FXHorizontalFrame(energia,LAYOUT_FILL_X|PACK_UNIFORM_WIDTH,0,0,0,0,0,0,0,0,4,0);
+  linha->setBackColor(N1);
+  Item* b=new Item(linha,"Reiniciar",carregarIcone(a,"reiniciar"),this,ID_REINICIAR,N3,F3,S2,LAYOUT_FILL_X|ICON_BEFORE_TEXT|JUSTIFY_CENTER_X,5);
+  b->setFont(fonte);
+  b->setTipText("Reiniciar o MINIX");
+  b=new Item(linha,"Sair",carregarIcone(a,"sair"),this,ID_SAIR,N3,F3,S2,LAYOUT_FILL_X|ICON_BEFORE_TEXT|JUSTIFY_CENTER_X,5);
+  b->setFont(fonte);
+  b->setTipText("Sair do modo gr\xC3\xA1""fico (volta ao console)");
+  b=new Item(energia,"Desligar",carregarIcone(a,"desligar"),this,ID_DESLIGAR,F3,VERMELHO,S2,LAYOUT_FILL_X|ICON_BEFORE_TEXT|JUSTIFY_CENTER_X,5);
   b->setFont(fonteNegrito);
   b->setTipText("Desligar o MINIX");
-  b=new Item(energia,FXString::null,carregarIcone(a,"reiniciar"),this,ID_REINICIAR,N3,F3,S2,0,5);
-  b->setTipText("Reiniciar o MINIX");
-  b=new Item(energia,FXString::null,carregarIcone(a,"sair"),this,ID_SAIR,N3,F3,S2,0,5);
-  b->setTipText("Sair do modo gr\xC3\xA1""fico");
   }
 
 
