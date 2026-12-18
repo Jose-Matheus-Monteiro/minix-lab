@@ -83,7 +83,23 @@
  
 --- a/src/xfeutils.cpp
 +++ b/src/xfeutils.cpp
-@@ -1233,45 +1233,24 @@
+@@ -540,6 +540,15 @@
+         return 0;
+     }
+ 
++    // An existing directory is done. Checking first matters on systems
++    // such as MINIX, where mkdir() on an existing directory inside a
++    // non-writable parent fails with EACCES instead of EEXIST.
++    struct stat st;
++    if ((stat(s, &st) == 0) && S_ISDIR(st.st_mode))
++    {
++        return 0;
++    }
++
+     if ((path = strdup(s)) == NULL)
+     {
+         exit(EXIT_FAILURE);
+@@ -1233,45 +1242,24 @@
          buffer.resize(buffer.size() * 2);
      }
  #else
@@ -93,14 +109,14 @@
 -    char *p1, *p2;
 -
 -    if(!(p1 = strrchr(path, '/')))
--    {
--        p2 = getcwd(abs_exe_path, sizeof(abs_exe_path));
--    }
--    else
 +    // There is no /proc/self/exe here, so rebuild the executable's absolute
 +    // path from argv[0]. Callers use FXPath::directory() on the result to find
 +    // ../share/xfe, so it must name the executable itself, not its directory.
      {
+-        p2 = getcwd(abs_exe_path, sizeof(abs_exe_path));
+-    }
+-    else
+-    {
 -        *p1 = '\0';
 -        p2 = getcwd(path_save, sizeof(path_save));
 -        if (p2 == NULL)
@@ -110,7 +126,9 @@
 -
 -        ret = chdir(path);
 -        if (ret < 0)
--        {
++        FXString exe = path;
++        if (exe.find(PATHSEPCHAR) < 0)
+         {
 -            goto err;
 -        }
 -
@@ -122,9 +140,7 @@
 -    
 -        ret = chdir(path_save);
 -        if (ret < 0)
-+        FXString exe = path;
-+        if (exe.find(PATHSEPCHAR) < 0)
-         {
+-        {
 -            goto err;
 +            // Started through $PATH
 +            exe = FXPath::search(FXSystem::getExecPath(), exe);
