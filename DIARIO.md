@@ -166,10 +166,44 @@ compilava. Correções na branch `evolucao` do fork:
 - O SMP precisa do APIC, e o APIC precisa do ACPI antes do PCI: a opção
   de boot 8 usa `no_apic=0 acpi=1`.
 
-Situação: as duas CPUs ligam, o boot passa do VFS e o `init` roda na
-CPU 1, mas as respostas dos servidores (CPU 0) para ele não chegam e o
-boot para. É o próximo bug a investigar. As ferramentas de depuração
-estão em `tools/smp/`.
+Situação (meio do dia): as duas CPUs ligam, o boot passa do VFS e o
+`init` roda na CPU 1, mas para por ali. As ferramentas de depuração estão
+em `tools/smp/`.
+
+### Multinúcleo funcionando
+
+O MINIX passou a ligar até a tela de login com 2 e com 4 núcleos, e a
+rodar contas em paralelo. O que faltava:
+
+- O ACPI morria com um pedido de IRQ inválido e era reiniciado; passou a
+  responder "sem IRQ" (`8054755e0`). Quem manda o pedido ainda não se sabe.
+- A `libsys` corrigida em `5e25a8367` nunca tinha sido instalada: todos os
+  drivers ainda pediam a tabela de CPUs sem informar o tamanho e tinham a
+  pilha zerada com 2 CPUs. O kernel agora copia uma entrada só para eles
+  (`8a9b86241`).
+- O travamento de verdade: as CPUs auxiliares ligavam o APIC local por um
+  endereço virtual que só existe nas tabelas de páginas do VM, mas ainda
+  usavam a tabela do boot. O APIC delas ficava desligado, os IPIs se
+  perdiam e um processo na fila de uma CPU ociosa nunca rodava (sempre com
+  4 CPUs, às vezes com 2). Achado lendo o APIC de cada CPU pelo monitor do
+  QEMU (`720308b6e`).
+- O estado da FPU de um processo que trocava de CPU sem estar rodando
+  ficava na CPU antiga (`01e728b1c`).
+- O escalonador (`sched`) nunca espalhava os processos: escolhia a CPU de
+  novo a cada chamada, achava a CPU 0 "morta" por um contador negativo e
+  deixava todos os programas numa CPU só. Agora espalha e migra os
+  processos que usam muita CPU (`3085a28c7`).
+
+Medido pelo relógio do Linux (`tools/smp/paralelo.sh`):
+
+| Núcleos | 1 conta | Várias contas juntas |
+|---|---|---|
+| 2 | 9,3 s | 2 contas: 10,3 s |
+| 4 | 9,9 s | 4 contas: 15,9 s (em sequência: ~40 s) |
+
+Achado no caminho: no modo multinúcleo o relógio do MINIX corre umas 6
+vezes mais rápido que o real, por isso as medições usam o relógio do
+Linux. Fica para a próxima rodada, junto com o pedido inválido ao ACPI.
 
 ### Outros
 

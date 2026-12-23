@@ -49,13 +49,18 @@ def mon(cmd):
     return re.sub(r'\x1b\[[0-9;]*[A-Za-z]', '', buf.decode('latin1'))
 
 def readmem(addr, n):
-    # o kernel é mapeado em todo espaço: virtual 0xf04xxxxx -> físico via monitor 'x'
+    # o kernel é mapeado em todo espaço: lê o endereço virtual pelo monitor
+    # ('x'), em pedaços, porque respostas grandes do monitor vêm cortadas
     words = []
-    out = mon('x/%dxw 0x%x' % (n // 4, addr))
-    for l in out.splitlines():
-        m = re.match(r'^([0-9a-f]{8}):\s+(.*)', l.strip())
-        if m:
-            words += [int(w, 16) for w in m.group(2).split()]
+    for off in range(0, n, 2048):
+        cnt = min(2048, n - off) // 4
+        out = mon('x/%dxw 0x%x' % (cnt, addr + off))
+        got = []
+        for l in out.splitlines():
+            m = re.match(r'^([0-9a-f]{8}):\s+(.*)', l.strip())
+            if m:
+                got += [int(w, 16) for w in m.group(2).split()]
+        words += got[:cnt]
     return b''.join(w.to_bytes(4, 'little') for w in words)
 
 def main():

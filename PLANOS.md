@@ -12,19 +12,25 @@ mib).
 
 ### Situação em 2026-12-23
 
-As duas CPUs ligam sob KVM, e o sistema chega até o `init`, que roda na
-segunda CPU. Daí em diante, respostas de servidores da CPU 0 a processos da
-CPU 1 não chegam, e o boot para. É o próximo bug.
+**Funciona com 2 e 4 núcleos sob KVM.** O sistema liga até a tela de
+login, e contas pesadas rodam em paralelo: duas contas levam quase o tempo
+de uma com 2 núcleos (10,3 s contra 9,3 s), e quatro levam 15,9 s contra
+9,9 s com 4 núcleos (em sequência seriam uns 40 s). Ainda é experimental:
+opção 8 do menu de boot.
 
-Corrigidos até agora, na branch
+Corrigido, na branch
 [`evolucao`](https://github.com/Jose-Matheus-Monteiro/minix/tree/evolucao):
 
 | Commit | Problema |
 |---|---|
 | `1f3dd1f01` | o kernel e o VM nem compilavam com `CONFIG_SMP` (ordem de includes, `bitmap.h`) |
 | `d534b85e8` | o `popf` antes do `sysexit` ligava as interrupções cedo; uma interrupção ali prendia o cadeado do kernel (afeta também o kernel normal) |
-| `5e25a8367` | `sys_getcpuinfo` copiava 8 CPUs para buffers de 1 e zerava a pilha dos drivers |
+| `5e25a8367`, `8a9b86241` | `sys_getcpuinfo` copiava todas as CPUs para buffers de 1 e zerava a pilha dos drivers |
 | `041b5aa20` | os registradores do `sysenter` eram gravados só na CPU de boot; a CPU 1 caía na primeira chamada ao kernel |
+| `720308b6e` | as CPUs auxiliares ligavam o APIC por um endereço que só existe nas tabelas de páginas do VM: o APIC ficava desligado, os IPIs se perdiam e um processo na fila de uma CPU ociosa nunca rodava |
+| `01e728b1c` | ao trocar de CPU sem estar rodando, o estado da FPU de um processo ficava na CPU antiga |
+| `3085a28c7` | o `sched` escolhia a CPU de novo a cada chamada, achava a CPU 0 "morta" (contador negativo) e nunca movia processos; agora espalha os processos e migra os que usam muita CPU |
+| `8054755e0` | o ACPI morria com um pedido de IRQ inválido |
 
 ### Como testar
 
@@ -44,20 +50,24 @@ done
 ```
 
 `tools/smp/` tem o que foi usado na depuração: o ciclo de teste
-(`smp-ciclo.sh`), a leitura da tabela de processos pela memória da VM
-(`procdump.py`), o histórico do cadeado do kernel (`bkl-ring.sh`) e o
-patch com essa instrumentação (`instrumentacao.patch`).
+(`smp-ciclo.sh`), a medição de paralelismo (`paralelo.sh`), a leitura da
+tabela de processos pela memória da VM (`procdump.py`), o histórico do
+cadeado do kernel (`bkl-ring.sh`) e um patch com essa instrumentação
+(`instrumentacao.patch`).
 
 ### Próximos passos
 
-1. Achar por que as mensagens entre CPUs se perdem (entrega para processo
-   em outra CPU e o IPI que acorda a CPU ociosa).
-2. Boot completo com 2 núcleos; depois 4 e 8; rodar `tools/vm/bench.sh`.
-3. Escalonador: hoje os servidores ficam todos na CPU 0 e um processo nunca
-   troca de CPU (`FIXME` em `sched/schedule.c`). Balancear a carga.
-4. Medir o custo do cadeado único do kernel (`bkl_ticks`, já contado pelo
-   kernel) e só então pensar em cadeados menores.
-5. Tornar o SMP a opção padrão do boot.
+1. **Relógio:** no modo multinúcleo o relógio do MINIX corre umas 6 vezes
+   mais rápido que o real (uma conta de 1,9 s aparece como 10,7 s).
+2. **ACPI:** descobrir quem manda o pedido de IRQ inválido (barramento 80,
+   dispositivo 37) no boot com APIC.
+3. Um `procfs` compilado com SMP: o `/proc/cpuinfo` atual mostra lixo na
+   frequência das outras CPUs.
+4. Balanceamento melhor: hoje um processo só migra quando gasta o quantum
+   inteiro e a diferença é de 2 processos ocupados.
+5. Medir o custo do cadeado único do kernel (`bkl_ticks`) e pensar em
+   cadeados menores.
+6. Testar com 8 núcleos e tornar o SMP a opção padrão do boot.
 
 ## 2. 64 bits (x86-64)
 

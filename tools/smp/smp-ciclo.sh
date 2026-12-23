@@ -25,7 +25,7 @@ for i in $(seq 1 40); do
 done
 cmd="cd /tmp"
 for f in $FILES; do
-  case $f in kernel*) dst=kernel;; rs*) dst=mod02_rs;; mib*) dst=mod08_mib;; pm*) dst=mod03_pm;; sched*) dst=mod04_sched;; vm*) dst=mod09_vm;; esac
+  case $f in kernel*) dst=kernel;; rs*) dst=mod02_rs;; mib*) dst=mod08_mib;; pm*) dst=mod03_pm;; sched*) dst=mod04_sched;; vm*) dst=mod09_vm;; memory*) dst=mod06_memory;; esac
   cmd="$cmd && ftp -V -o smp-$f http://10.0.2.2:8765/smp/$f && cp smp-$f /boot/minix/3.4.0-smp/$dst"
 done
 [ -n "${EXTRA:-}" ] && cmd="$cmd && $EXTRA"
