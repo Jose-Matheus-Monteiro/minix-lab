@@ -50,6 +50,9 @@ Corrigido, na branch
 | `7fb55552f` | uma CPU ociosa olha as filas por 50 µs antes do `hlt`, sem precisar de IPI |
 | `46b7b6cf6` | `ptproc` não era gravado quando o CR3 não mudava |
 | `8545a221a` | uma CPU acordada por interrupção ficava com as tabelas de páginas de boot |
+| `37590be85` | depois de entregar uma mensagem assíncrona, o kernel regravava a entrada inteira na tabela de quem enviou, com o `flags` primeiro; com o remetente rodando em outra CPU, a entrada reaproveitada ficava misturada e o pedido ia para o servidor errado |
+| `71cb98bde` | o VFS acordava um processo que fechava um socket antes de terminar o `close` ("process has two calls") |
+| `9d5a58dca` | PM e VFS rodam em CPUs próprias (1 e 2); o RS não prende mais os serviços de boot na CPU 0 |
 | `3f1d7dc5a` | o `pci` lia `pcidev[-1]` para dispositivos do barramento raiz e mandava ao ACPI o pedido inválido (barramento 80, dispositivo 37) |
 
 ### Como compilar e instalar
@@ -88,17 +91,13 @@ cadeado do kernel (`bkl-ring.sh`) e um patch com essa instrumentação
 
 ### Próximos passos
 
-1. **Servidores numa CPU só:** pm, vfs, vm e os drivers rodam todos na CPU
-   de boot. Na tentativa de espalhá-los apareceram dois problemas a
-   resolver antes:
-   - um EOI do APIC se perde quando o VM remapeia o APIC e uma CPU ainda
-     usa as tabelas de páginas de boot (a CPU fica surda, com o ISR preso);
-   - uma corrida entre PM e VFS: "process has two calls".
-   Também é preciso que o RS pare de prender os serviços de boot na CPU 0
-   (`r_cpu = 0`).
+1. **VM na CPU de boot:** PM e VFS já rodam em CPUs próprias, mas o VM
+   continua na CPU 0. Quando ele liga a paginação, o kernel muda o
+   endereço do APIC, e uma CPU que ainda usa as tabelas de páginas de boot
+   manda o EOI para o lugar errado e fica surda. As medições mostram que o
+   VM não é mais o gargalo (0,56 s de CPU em 12 tarefas de fork/exec).
 2. **Cadeado único do kernel:** já não é o gargalo nas medições, mas
-   continua sendo um cadeado só. Cadeados menores só valem a pena depois
-   do item 1.
+   continua sendo um cadeado só.
 3. **Balanceamento:** um processo só migra quando gasta o quantum inteiro e
    a diferença é de 2 processos ocupados.
 4. Testar em hardware real (fora do KVM).

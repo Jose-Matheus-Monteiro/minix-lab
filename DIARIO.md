@@ -331,3 +331,32 @@ Medido com 300 `fork`+`exec` por tarefa, dentro do MINIX, com 12 núcleos:
   `$rootdevname` sem substituir, e o boot parou sem achar o disco. O boot
   normal resolveu, e a nota no plano agora explica isso.
 
+### Servidores em CPUs próprias
+
+- PM e VFS agora rodam nas CPUs 1 e 2. O VM continua na CPU 0 (veja o
+  plano). Isso exigiu corrigir dois bugs que já estavam no MINIX e só
+  aparecem quando os servidores rodam ao mesmo tempo:
+  - **Mensagens assíncronas misturadas (`37590be85`):** depois de entregar
+    uma mensagem, o kernel regravava a entrada inteira na tabela de quem
+    enviou, começando pelo campo "entregue". O VFS, rodando em outra CPU,
+    via o "entregue", reaproveitava a entrada para um pedido novo, e o
+    kernel terminava a cópia por cima com o destino e a mensagem antigos.
+    Um pedido do VFS ao `pfs` chegou ao `mfs`, uma thread do VFS ficou
+    esperando para sempre, e o sistema travou sob carga. Achado lendo a
+    memória da VM travada: a tabela de privilégios do kernel, as threads
+    do VFS (percorrendo as tabelas de páginas dele à mão) e o buffer de
+    mensagens do kernel, onde estava `VFS: tid 0: expected 9 to reply, not
+    65561`. Agora o kernel grava só o resultado e, por último, o "entregue".
+  - **`close` de socket (`71cb98bde`):** o VFS mandava o fechamento ao
+    driver e suspendia o processo antes de terminar o próprio `close`. Se o
+    driver respondia nessa janela, o processo acordava e a próxima chamada
+    encontrava a anterior ainda em andamento: "process has two calls".
+- O RS não prende mais os serviços de boot na CPU 0 (`9d5a58dca`).
+- Testes: duas rodadas de 5 minutos do teste de carga com 24 processos,
+  sem erros. Fork/exec (300 por tarefa): 0,10 a 0,11 s com 1 tarefa e 1,11
+  a 1,26 s com 12, igual a antes: os servidores já não eram o gargalo.
+- Aviso que aparece às vezes e é inofensivo: `VFS misc.c:405: proc ...
+  doesn't match known endpoint`, quando o VM pergunta sobre um processo que
+  já terminou.
+- Recursos públicos novos: nenhum.
+

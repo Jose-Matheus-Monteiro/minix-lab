@@ -2,7 +2,7 @@
 # Ciclo de teste do kernel SMP: (VM travada ou desligada) -> boot normal ->
 # instala serve/smp/* -> reinicia na opção 8 -> espera.
 # Uso: smp-ciclo.sh [arquivos de $SMP_TMP/serve/smp a instalar: kernel rs mib
-#      pm sched vm, ou com sufixo, como kernel-up] ; CPUS=n ESPERA=s EXTRA=cmd
+#      pm sched vm vfs, ou com sufixo, como kernel-up] ; CPUS=n ESPERA=s EXTRA=cmd
 # Exige um servidor HTTP em 127.0.0.1:8765 servindo $SMP_TMP/serve, e a
 # opção 8 do menu de boot (Start MINIX 3 SMP) apontando para
 # /boot/minix/3.4.0-smp. A saída serial do kernel fica em $SMP_TMP/serial.log.
@@ -25,7 +25,7 @@ for i in $(seq 1 40); do
 done
 cmd="cd /tmp"
 for f in $FILES; do
-  case $f in kernel*) dst=kernel;; rs*) dst=mod02_rs;; mib*) dst=mod08_mib;; pm*) dst=mod03_pm;; sched*) dst=mod04_sched;; vm*) dst=mod09_vm;; memory*) dst=mod06_memory;; esac
+  case $f in kernel*) dst=kernel;; rs*) dst=mod02_rs;; mib*) dst=mod08_mib;; pm*) dst=mod03_pm;; sched*) dst=mod04_sched;; vm*) dst=mod09_vm;; memory*) dst=mod06_memory;; vfs*) dst=mod05_vfs;; esac
   cmd="$cmd && ftp -V -o smp-$f http://10.0.2.2:8765/smp/$f && cp smp-$f /boot/minix/3.4.0-smp/$dst"
 done
 [ -n "${EXTRA:-}" ] && cmd="$cmd && $EXTRA"
