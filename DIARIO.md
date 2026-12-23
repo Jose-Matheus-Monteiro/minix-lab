@@ -52,35 +52,35 @@ registradas para quem procurar a mesma solução.
   Ubuntu 24.04.
 - O GCC 13 não compila partes antigas da toolchain. Correções no fork:
   `gold` sem `#include <string>`
-  ([ecccfb344](https://github.com/Jose-Matheus-Monteiro/minix/commit/ecccfb344)) e
+  ([c26fd323e](https://github.com/Jose-Matheus-Monteiro/minix/commit/c26fd323e)) e
   `ValueMap::hasMD()` no LLVM
-  ([c55f76f81](https://github.com/Jose-Matheus-Monteiro/minix/commit/c55f76f81));
+  ([983893cf8](https://github.com/Jose-Matheus-Monteiro/minix/commit/983893cf8));
   além disso, `-fcommon` nas flags do host. O
   [PR #355](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/355),
   de outra pessoa, já tinha as mesmas correções, então não foi aberto outro.
 - `run.sh` liga a VM no QEMU com rede, telnet local e monitor; `tools/`
-  controla a VM pelo host (`ed03144`, `c6e7a21`).
+  controla a VM pelo host (`41bfcff`, `711369e`).
 
 ### Interface gráfica
 
 - O MINIX vem só com console. Instalados X11 (já no sistema), Fluxbox,
   feh e fontes pelo pkgin.
 - Tema MinixNord: estilo do Fluxbox, papel de parede gerado e menu em
-  português (`98fe271`).
+  português (`9ec0db8`).
 
 ### Porte do Xfe
 
 - FOX 1.6.59 e Xfe 2.2.0 compilados de forma cruzada no host
-  (`fc1090c`, `eb3881c`, `fa7c83e`). Problemas resolvidos:
+  (`347ae10`, `00d88a6`, `b0fbab9`). Problemas resolvidos:
   - a libmthread do MINIX recusa atributos de mutex: o FOX passa `NULL`;
   - `xf_execpath` devolvia uma pasta e os ícones não carregavam;
   - o Xfe abortava sem `~/.config`.
 - As duas correções que servem a qualquer sistema foram enviadas ao Xfe
-  (PRs #25 e #26), e o porte passou a usar a versão enviada (`8a604d8`).
+  (PRs #25 e #26), e o porte passou a usar a versão enviada (`18c64b6`).
 
 ### Vídeo
 
-- Placa VMware SVGA como opção (`a8872e2`): de 15% a 36% mais rápida que
+- Placa VMware SVGA como opção (`27e627d`): de 15% a 36% mais rápida que
   VESA no `x11perf`. O driver só carrega com `Load "vgahw"`: o mesmo
   problema afeta 14 drivers (issue #388). O cursor por hardware não
   aparece na janela do QEMU; usamos cursor por software.
@@ -93,54 +93,54 @@ registradas para quem procurar a mesma solução.
   dorme para sempre. A prova veio do QEMU (CPU no `hlt` com IF=0) e do
   quadro da interrupção na pilha do kernel.
 - Correção: o tratador pula o `hlt` nesse caso
-  ([b242c0665](https://github.com/Jose-Matheus-Monteiro/minix/commit/b242c0665),
+  ([8d0ad89e3](https://github.com/Jose-Matheus-Monteiro/minix/commit/8d0ad89e3),
   PR #389). Resultado: de 6 a 20 vezes mais rápido que a emulação (TCG).
 - KVM virou o padrão do `run.sh`, com opção de controlador de disco e
-  `tools/vm/bench.sh` (`759351b`).
+  `tools/vm/bench.sh` (`c5fbff7`).
 
 ### Menu Iniciar e barra de tarefas
 
 - O Fluxbox 1.3.2 não aceita botões na barra. Criado `apps/iniciar`, um
-  programa FOX: botão Iniciar (`1cd9873`) e menu em duas colunas com busca
-  (`899418f`).
+  programa FOX: botão Iniciar (`74eb35c`) e menu em duas colunas com busca
+  (`92abc50`).
 - O botão acompanha a barra quando ela muda de lugar, e a barra ganhou
-  40 px de altura (`b0a5175`). Seletor de áreas de trabalho ao lado do
-  relógio (`1378222`, `c49b2a1`).
+  40 px de altura (`40d6ffc`). Seletor de áreas de trabalho ao lado do
+  relógio (`b2acd1d`, `1a34671`).
 
 ### Janelas
 
 - Botões redondos estilo Ubuntu na barra de título, gerados como XPM
-  porque o Fluxbox do MINIX não lê PNG (`77fd5c2`); barra de título de
-  42 px e título maior (`2b11063`, `4269333`).
+  porque o Fluxbox do MINIX não lê PNG (`639cb8f`); barra de título de
+  42 px e título maior (`a8a3c7e`, `bf1ae93`).
 
 ### Ícones na área de trabalho
 
 - O fbdesk do pkgsrc foi testado e descartado (o Fluxbox minimiza as
   janelas dele). Os ícones passaram para o `iniciar`: cada um copia o
   pedaço do papel de parede atrás dele e mistura o PNG com transparência
-  suave (`7a907c7`).
-- Arrastar para mover e posições gravadas (`a61e314`); correção para
-  receberem cliques, que no FOX exige `enable()` (`76d779e`).
+  suave (`0588982`).
+- Arrastar para mover e posições gravadas (`e05ed41`); correção para
+  receberem cliques, que no FOX exige `enable()` (`1968486`).
 
 ### Usuário comum e administrador
 
 - A sessão gráfica passou a rodar com o usuário `usuario` em vez do root.
   O MINIX não tem `sudo`: "Executar como administrador" (botão direito
   nos ícones), Desligar e Reiniciar abrem um terminal em que o `su` pede
-  a senha do root (`9875df9`).
+  a senha do root (`c7f9bdf`).
 - No MINIX, `mkdir` numa pasta que já existe responde "Permission denied"
   (e não "File exists") quando o usuário não pode escrever na pasta de
-  cima. O Xfe falhava ao criar a lixeira; corrigido no porte (`8460aa3`).
+  cima. O Xfe falhava ao criar a lixeira; corrigido no porte (`edc517f`).
 
 ### Menos saídas sem querer
 
 - Botões Reiniciar e Sair com texto, fora do menu clássico, e Ctrl+Alt+Del
-  sem efeito (`81b94b6`).
+  sem efeito (`44a93c0`).
 
 ### Tela de login
 
 - O boot termina numa tela de login gráfica: o xdm do próprio X do MINIX,
-  com o tema MinixNord. Sair da sessão volta para ela (`95a434b`).
+  com o tema MinixNord. Sair da sessão volta para ela (`b89ec3e`).
 
 ## 2026-12-23 — Multinúcleo (SMP)
 
@@ -152,16 +152,16 @@ O plano das duas melhorias grandes (multinúcleo e 64 bits) está em
 O suporte a vários núcleos existe no MINIX, mas estava desligado e nem
 compilava. Correções na branch `evolucao` do fork:
 
-- `1f3dd1f01`: compilar com `CONFIG_SMP` (includes de `arch_smp.c` e
+- `4193eb006`: compilar com `CONFIG_SMP` (includes de `arch_smp.c` e
   `bitmap.h`).
-- `d534b85e8`: o `popf` antes do `sysexit` religava as interrupções antes
+- `9d42922a0`: o `popf` antes do `sysexit` religava as interrupções antes
   da volta ao processo. Uma interrupção nesse instante deixava o cadeado
   único do kernel preso (no SMP) e o estado do processo inconsistente.
   A correção vale também para o kernel normal.
-- `5e25a8367`: `sys_getcpuinfo` copiava a tabela de 8 CPUs para buffers
+- `be5936165`: `sys_getcpuinfo` copiava a tabela de 8 CPUs para buffers
   de 1 CPU e zerava a pilha dos drivers (pckbd, at_wini e mfs morriam
   com EIP=0).
-- `041b5aa20`: os registradores do `sysenter`/`syscall` são por CPU e só
+- `c47fa4cab`: os registradores do `sysenter`/`syscall` são por CPU e só
   eram gravados na CPU de boot; a CPU 1 caía na primeira chamada.
 - O SMP precisa do APIC, e o APIC precisa do ACPI antes do PCI: a opção
   de boot 8 usa `no_apic=0 acpi=1`.
@@ -176,23 +176,23 @@ O MINIX passou a ligar até a tela de login com 2 e com 4 núcleos, e a
 rodar contas em paralelo. O que faltava:
 
 - O ACPI morria com um pedido de IRQ inválido e era reiniciado; passou a
-  responder "sem IRQ" (`8054755e0`). Quem manda o pedido ainda não se sabe.
-- A `libsys` corrigida em `5e25a8367` nunca tinha sido instalada: todos os
+  responder "sem IRQ" (`7ca2689ab`). Quem manda o pedido ainda não se sabe.
+- A `libsys` corrigida em `be5936165` nunca tinha sido instalada: todos os
   drivers ainda pediam a tabela de CPUs sem informar o tamanho e tinham a
   pilha zerada com 2 CPUs. O kernel agora copia uma entrada só para eles
-  (`8a9b86241`).
+  (`9d310d6e1`).
 - O travamento de verdade: as CPUs auxiliares ligavam o APIC local por um
   endereço virtual que só existe nas tabelas de páginas do VM, mas ainda
   usavam a tabela do boot. O APIC delas ficava desligado, os IPIs se
   perdiam e um processo na fila de uma CPU ociosa nunca rodava (sempre com
   4 CPUs, às vezes com 2). Achado lendo o APIC de cada CPU pelo monitor do
-  QEMU (`720308b6e`).
+  QEMU (`74baa62d9`).
 - O estado da FPU de um processo que trocava de CPU sem estar rodando
-  ficava na CPU antiga (`01e728b1c`).
+  ficava na CPU antiga (`0f86d2f99`).
 - O escalonador (`sched`) nunca espalhava os processos: escolhia a CPU de
   novo a cada chamada, achava a CPU 0 "morta" por um contador negativo e
   deixava todos os programas numa CPU só. Agora espalha e migra os
-  processos que usam muita CPU (`3085a28c7`).
+  processos que usam muita CPU (`9e68f768c`).
 
 Medido pelo relógio do Linux (`tools/smp/paralelo.sh`):
 
@@ -222,14 +222,14 @@ timer do APIC (sempre no SMP). Medindo pelo monitor do QEMU, o kernel
 contava 413 tiques por segundo em vez de 60. A calibração lia o contador
 do APIC nas interrupções do PIT e chegava a 140 MHz, mas no KVM ele conta
 a 1 GHz. Agora o timer é medido de novo contra o TSC, numa espera de 10 ms
-(`6476b3461`). Resultado: 59 tiques por segundo, e em 30 s o relógio do MINIX
+(`c1895bd9f`). Resultado: 59 tiques por segundo, e em 30 s o relógio do MINIX
 fica 0,8% atrás do Linux.
 
 ### Todos os núcleos, e multinúcleo como padrão
 
 - O kernel aceitava no máximo 8 CPUs: as entradas de `syscall` e
   `sysenter` de cada CPU eram escritas à mão até a 7. Agora vão até 16
-  (`893626891`), e o `run.sh` passa até 16 núcleos.
+  (`2ea1d0588`), e o `run.sh` passa até 16 núcleos.
 - Testado com os 12 núcleos da máquina: as 12 CPUs ligam, e 12 contas
   pesadas juntas levam 22,5 s, uma em cada CPU (uma conta sozinha leva uns
   10 s).
@@ -240,7 +240,7 @@ fica 0,8% atrás do Linux.
   não o kernel. O teste passou a usar `/usr/tmp`.
 - O pedido inválido ao ACPI vinha do `pci`: para dispositivos do
   barramento raiz, ele lia `pcidev[-1]` e mandava lixo (barramento 80,
-  dispositivo 37). Corrigido em `186634c5a`. O boot agora sai limpo.
+  dispositivo 37). Corrigido em `3f1d7dc5a`. O boot agora sai limpo.
 - O `procfs` do ramdisk passou a ser compilado com SMP: o `/proc/cpuinfo`
   mostra as 12 CPUs a 2611 MHz, sem lixo.
 - **O multinúcleo virou a opção padrão do boot** (opção 9, com todos os

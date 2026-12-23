@@ -29,17 +29,17 @@ Corrigido, na branch
 
 | Commit | Problema |
 |---|---|
-| `1f3dd1f01` | o kernel e o VM nem compilavam com `CONFIG_SMP` (ordem de includes, `bitmap.h`) |
-| `d534b85e8` | o `popf` antes do `sysexit` ligava as interrupções cedo; uma interrupção ali prendia o cadeado do kernel (afeta também o kernel normal) |
-| `5e25a8367`, `8a9b86241` | `sys_getcpuinfo` copiava todas as CPUs para buffers de 1 e zerava a pilha dos drivers |
-| `041b5aa20` | os registradores do `sysenter` eram gravados só na CPU de boot; a CPU 1 caía na primeira chamada ao kernel |
-| `720308b6e` | as CPUs auxiliares ligavam o APIC por um endereço que só existe nas tabelas de páginas do VM: o APIC ficava desligado, os IPIs se perdiam e um processo na fila de uma CPU ociosa nunca rodava |
-| `01e728b1c` | ao trocar de CPU sem estar rodando, o estado da FPU de um processo ficava na CPU antiga |
-| `3085a28c7` | o `sched` escolhia a CPU de novo a cada chamada, achava a CPU 0 "morta" (contador negativo) e nunca movia processos; agora espalha os processos e migra os que usam muita CPU |
-| `8054755e0` | o ACPI morria com um pedido de IRQ inválido |
-| `6476b3461` | o relógio corria 7 vezes rápido demais: o timer do APIC era calibrado errado; agora é medido contra o TSC |
-| `893626891` | o kernel aceitava no máximo 8 CPUs; agora 16 (entradas de `syscall` e `sysenter` por CPU) |
-| `186634c5a` | o `pci` lia `pcidev[-1]` para dispositivos do barramento raiz e mandava ao ACPI o pedido inválido (barramento 80, dispositivo 37) |
+| `4193eb006` | o kernel e o VM nem compilavam com `CONFIG_SMP` (ordem de includes, `bitmap.h`) |
+| `9d42922a0` | o `popf` antes do `sysexit` ligava as interrupções cedo; uma interrupção ali prendia o cadeado do kernel (afeta também o kernel normal) |
+| `be5936165`, `9d310d6e1` | `sys_getcpuinfo` copiava todas as CPUs para buffers de 1 e zerava a pilha dos drivers |
+| `c47fa4cab` | os registradores do `sysenter` eram gravados só na CPU de boot; a CPU 1 caía na primeira chamada ao kernel |
+| `74baa62d9` | as CPUs auxiliares ligavam o APIC por um endereço que só existe nas tabelas de páginas do VM: o APIC ficava desligado, os IPIs se perdiam e um processo na fila de uma CPU ociosa nunca rodava |
+| `0f86d2f99` | ao trocar de CPU sem estar rodando, o estado da FPU de um processo ficava na CPU antiga |
+| `9e68f768c` | o `sched` escolhia a CPU de novo a cada chamada, achava a CPU 0 "morta" (contador negativo) e nunca movia processos; agora espalha os processos e migra os que usam muita CPU |
+| `7ca2689ab` | o ACPI morria com um pedido de IRQ inválido |
+| `c1895bd9f` | o relógio corria 7 vezes rápido demais: o timer do APIC era calibrado errado; agora é medido contra o TSC |
+| `2ea1d0588` | o kernel aceitava no máximo 8 CPUs; agora 16 (entradas de `syscall` e `sysenter` por CPU) |
+| `3f1d7dc5a` | o `pci` lia `pcidev[-1]` para dispositivos do barramento raiz e mandava ao ACPI o pedido inválido (barramento 80, dispositivo 37) |
 
 ### Como compilar e instalar
 
