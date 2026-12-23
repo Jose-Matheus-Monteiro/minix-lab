@@ -9,6 +9,9 @@ O código do MINIX fica num fork separado, na branch
 Este repositório guarda o resto: scripts para rodar a VM, o tema do desktop,
 os ports de programas e a documentação.
 
+O que foi feito, passo a passo, e os recursos públicos usados estão no
+[diário do projeto](DIARIO.md).
+
 ![](https://img.shields.io/badge/MINIX-3.4.0-blue) ![](https://img.shields.io/badge/arch-i386-lightgrey)
 
 ## Situação

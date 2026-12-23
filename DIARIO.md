@@ -1,0 +1,143 @@
+# Diário do projeto
+
+Registro público do que foi feito no minix-lab, em ordem, com o motivo de
+cada passo e os links para commits, pull requests e issues. As entradas
+mais novas ficam no fim. O trabalho é feito com a ajuda do Claude Code
+(os commits trazem `Co-Authored-By: Claude`).
+
+## Recursos públicos usados
+
+| Recurso | Para quê | Origem |
+|---|---|---|
+| MINIX 3.4.0 (código) | o sistema operacional | <https://github.com/Stichting-MINIX-Research-Foundation/minix> |
+| xsrc do MINIX (branch 3.4.0) | código do X11 (Xorg 1.10.6, drivers, xdm) | <https://github.com/Stichting-MINIX-Research-Foundation/xsrc> |
+| Pacotes binários do pkgsrc para MINIX 3.4.0 | pkgin, Fluxbox 1.3.2, feh, fontes DejaVu, Dillo, libpng | <http://www.minix3.org/pkgsrc/packages/3.4.0/i386/All/> |
+| FOX Toolkit 1.6.59 | biblioteca gráfica do Xfe e do menu Iniciar | <http://fox-toolkit.org/> |
+| Xfe 2.2.0 | gerenciador de arquivos | <https://github.com/roland65/xfe> e <https://sourceforge.net/projects/xfe/> |
+| QEMU e KVM | máquina virtual no Ubuntu | pacotes do Ubuntu 24.04 |
+| Ubuntu 24.04 com GCC 13 | máquina que compila o MINIX | <https://ubuntu.com/> |
+| Python 3 e Pillow | gerar papel de parede, ícones e botões | <https://python-pillow.org/> |
+| Fontes DejaVu | texto dos ícones gerados e da interface | <https://dejavu-fonts.github.io/> |
+| Paleta Nord | inspiração das cores do tema MinixNord | <https://www.nordtheme.com/> |
+| GitHub CLI | forks, pull requests e issues | <https://cli.github.com/> |
+| Livro "Operating Systems: Design and Implementation" (Tanenbaum e Woodhull) | estudo do MINIX | referência de leitura |
+
+Todos os ícones, botões e imagens do tema foram desenhados por scripts deste
+repositório (`desktop-theme/gerar-*.py`, `apps/iniciar/gerar-icones.py`);
+nenhuma arte de terceiros é copiada.
+
+## Repositórios e contribuições
+
+| Onde | O quê | Estado |
+|---|---|---|
+| [Jose-Matheus-Monteiro/minix](https://github.com/Jose-Matheus-Monteiro/minix) (branch `evolucao`) | fork do MINIX com as correções de build e de kernel | ativo |
+| [Jose-Matheus-Monteiro/xfe](https://github.com/Jose-Matheus-Monteiro/xfe) | fork do Xfe para as correções enviadas | ativo |
+| [MINIX PR #389](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/389) | correção do travamento com KVM | aberto |
+| [MINIX issue #388](https://github.com/Stichting-MINIX-Research-Foundation/minix/issues/388) | 14 drivers de vídeo do X não carregam | aberta |
+| [MINIX issue #362, comentário](https://github.com/Stichting-MINIX-Research-Foundation/minix/issues/362#issuecomment-7850187380) | como compilar com GCC 13 | publicado |
+| [Xfe PR #25](https://github.com/roland65/xfe/pull/25) | `xf_execpath` genérico para sistemas sem `/proc/self/exe` | rascunho |
+| [Xfe PR #26](https://github.com/roland65/xfe/pull/26) | criar a pasta dos favoritos antes de gravar | rascunho |
+| [minix-lab issue #1](https://github.com/Jose-Matheus-Monteiro/minix-lab/issues/1) | acompanhamento dos drivers de vídeo | aberta |
+
+O MINIX oficial não recebe commits desde 2018; as contribuições ficam
+registradas para quem procurar a mesma solução.
+
+---
+
+## 2026-12-18
+
+### Compilar e ligar o MINIX
+
+- Clonado o MINIX 3.4.0 e o xsrc, e compilada uma imagem i386 com X11 no
+  Ubuntu 24.04.
+- O GCC 13 não compila partes antigas da toolchain. Correções no fork:
+  `gold` sem `#include <string>`
+  ([ecccfb344](https://github.com/Jose-Matheus-Monteiro/minix/commit/ecccfb344)) e
+  `ValueMap::hasMD()` no LLVM
+  ([c55f76f81](https://github.com/Jose-Matheus-Monteiro/minix/commit/c55f76f81));
+  além disso, `-fcommon` nas flags do host. O
+  [PR #355](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/355),
+  de outra pessoa, já tinha as mesmas correções, então não foi aberto outro.
+- `run.sh` liga a VM no QEMU com rede, telnet local e monitor; `tools/`
+  controla a VM pelo host (`ed03144`, `c6e7a21`).
+
+### Interface gráfica
+
+- O MINIX vem só com console. Instalados X11 (já no sistema), Fluxbox,
+  feh e fontes pelo pkgin.
+- Tema MinixNord: estilo do Fluxbox, papel de parede gerado e menu em
+  português (`98fe271`).
+
+### Porte do Xfe
+
+- FOX 1.6.59 e Xfe 2.2.0 compilados de forma cruzada no host
+  (`fc1090c`, `eb3881c`, `fa7c83e`). Problemas resolvidos:
+  - a libmthread do MINIX recusa atributos de mutex: o FOX passa `NULL`;
+  - `xf_execpath` devolvia uma pasta e os ícones não carregavam;
+  - o Xfe abortava sem `~/.config`.
+- As duas correções que servem a qualquer sistema foram enviadas ao Xfe
+  (PRs #25 e #26), e o porte passou a usar a versão enviada (`8a604d8`).
+
+### Vídeo
+
+- Placa VMware SVGA como opção (`a8872e2`): de 15% a 36% mais rápida que
+  VESA no `x11perf`. O driver só carrega com `Load "vgahw"`: o mesmo
+  problema afeta 14 drivers (issue #388). O cursor por hardware não
+  aparece na janela do QEMU; usamos cursor por software.
+
+### KVM: correção no kernel
+
+- Com KVM, o MINIX travava sob carga de disco. A causa: o kernel adormece
+  a CPU com `sti; hlt`; se uma interrupção chega entre as duas instruções,
+  o tratador volta para o `hlt` com as interrupções desligadas, e a CPU
+  dorme para sempre. A prova veio do QEMU (CPU no `hlt` com IF=0) e do
+  quadro da interrupção na pilha do kernel.
+- Correção: o tratador pula o `hlt` nesse caso
+  ([b242c0665](https://github.com/Jose-Matheus-Monteiro/minix/commit/b242c0665),
+  PR #389). Resultado: de 6 a 20 vezes mais rápido que a emulação (TCG).
+- KVM virou o padrão do `run.sh`, com opção de controlador de disco e
+  `tools/vm/bench.sh` (`759351b`).
+
+### Menu Iniciar e barra de tarefas
+
+- O Fluxbox 1.3.2 não aceita botões na barra. Criado `apps/iniciar`, um
+  programa FOX: botão Iniciar (`1cd9873`) e menu em duas colunas com busca
+  (`899418f`).
+- O botão acompanha a barra quando ela muda de lugar, e a barra ganhou
+  40 px de altura (`b0a5175`). Seletor de áreas de trabalho ao lado do
+  relógio (`1378222`, `c49b2a1`).
+
+### Janelas
+
+- Botões redondos estilo Ubuntu na barra de título, gerados como XPM
+  porque o Fluxbox do MINIX não lê PNG (`77fd5c2`); barra de título de
+  42 px e título maior (`2b11063`, `4269333`).
+
+### Ícones na área de trabalho
+
+- O fbdesk do pkgsrc foi testado e descartado (o Fluxbox minimiza as
+  janelas dele). Os ícones passaram para o `iniciar`: cada um copia o
+  pedaço do papel de parede atrás dele e mistura o PNG com transparência
+  suave (`7a907c7`).
+- Arrastar para mover e posições gravadas (`a61e314`); correção para
+  receberem cliques, que no FOX exige `enable()` (`76d779e`).
+
+### Usuário comum e administrador
+
+- A sessão gráfica passou a rodar com o usuário `usuario` em vez do root.
+  O MINIX não tem `sudo`: "Executar como administrador" (botão direito
+  nos ícones), Desligar e Reiniciar abrem um terminal em que o `su` pede
+  a senha do root (`9875df9`).
+- No MINIX, `mkdir` numa pasta que já existe responde "Permission denied"
+  (e não "File exists") quando o usuário não pode escrever na pasta de
+  cima. O Xfe falhava ao criar a lixeira; corrigido no porte (`8460aa3`).
+
+### Menos saídas sem querer
+
+- Botões Reiniciar e Sair com texto, fora do menu clássico, e Ctrl+Alt+Del
+  sem efeito (`81b94b6`).
+
+### Tela de login
+
+- O boot termina numa tela de login gráfica: o xdm do próprio X do MINIX,
+  com o tema MinixNord. Sair da sessão volta para ela (`95a434b`).
