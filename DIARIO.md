@@ -317,3 +317,17 @@ Medido com 300 `fork`+`exec` por tarefa, dentro do MINIX, com 12 núcleos:
   `Load "vgahw"` no `vmware.conf`.
 - Recursos públicos novos: nenhum.
 
+### Telas de depuração no modo multinúcleo
+
+- O `is` (F1..F12) lê estruturas do kernel cujo tamanho muda com o SMP,
+  e por isso mostrava lixo. O boot multinúcleo agora usa um `is` próprio:
+  as entradas passam `service_override=/service/smp`, e o `rc` procura o
+  serviço nessa pasta antes de `/service` (`314c91cf8`, também no PR
+  #394). Testado: F1 mostra a tabela de processos certa, e F5 mostra as
+  variáveis de boot.
+- Ao rodar o `update_bootcfg` de dentro do modo multinúcleo, ele ligou o
+  APIC nas entradas normais (o plano já avisava). O `/boot.cfg` foi
+  refeito à mão a partir do backup. Na primeira tentativa ficou um
+  `$rootdevname` sem substituir, e o boot parou sem achar o disco. O boot
+  normal resolveu, e a nota no plano agora explica isso.
+

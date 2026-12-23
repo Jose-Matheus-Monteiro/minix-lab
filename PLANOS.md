@@ -71,10 +71,14 @@ multinúcleo com a saída do kernel na serial (depuração) e o multinúcleo
 normal, que é o padrão. As duas usam `no_apic=0 acpi=1`, porque o SMP
 exige o APIC. Cuidado: o `update_bootcfg` copia `no_apic` e `acpi` do boot
 atual para **todas** as entradas, então rodá-lo de dentro do modo
-multinúcleo liga o APIC também no boot normal.
+multinúcleo liga o APIC também no boot normal. Para editar à mão, troque
+`$rootdevname` por `c0d0p0`: só o `update_bootcfg` faz essa substituição.
 
-O `/service/is` (as telas de depuração F1..F12) continua sendo o normal e
-mostra dados errados no modo multinúcleo. Não afeta o resto do sistema.
+As telas de depuração (F1..F12) usam um `is` compilado com SMP, instalado
+em `/service/smp/is`. As entradas multinúcleo do menu passam
+`service_override=/service/smp`, e o `/etc/rc` (vindo de `etc/rc.minix`,
+commit `314c91cf8`) procura o serviço nessa pasta antes de `/service`. O
+boot normal continua usando `/service/is`.
 
 `tools/smp/` tem também o que foi usado na depuração: a medição de
 paralelismo (`paralelo.sh`), o teste de carga (`carga.sh`), a leitura da
@@ -95,12 +99,9 @@ cadeado do kernel (`bkl-ring.sh`) e um patch com essa instrumentação
 2. **Cadeado único do kernel:** já não é o gargalo nas medições, mas
    continua sendo um cadeado só. Cadeados menores só valem a pena depois
    do item 1.
-3. **Telas de depuração (F1..F12):** o `is` compilado com SMP existe em
-   `obj-smp`, mas fica em `/service`, que é comum aos dois boots. Precisa
-   de um jeito de o boot multinúcleo usar o seu próprio `is`.
-4. **Balanceamento:** um processo só migra quando gasta o quantum inteiro e
+3. **Balanceamento:** um processo só migra quando gasta o quantum inteiro e
    a diferença é de 2 processos ocupados.
-5. Testar em hardware real (fora do KVM).
+4. Testar em hardware real (fora do KVM).
 
 ## 2. 64 bits (x86-64)
 
