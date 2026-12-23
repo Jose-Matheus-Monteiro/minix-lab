@@ -34,10 +34,17 @@ nenhuma arte de terceiros é copiada.
 | [Jose-Matheus-Monteiro/xfe](https://github.com/Jose-Matheus-Monteiro/xfe) | fork do Xfe para as correções enviadas | ativo |
 | [MINIX PR #389](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/389) | correção do travamento com KVM | aberto |
 | [MINIX issue #388](https://github.com/Stichting-MINIX-Research-Foundation/minix/issues/388) | 14 drivers de vídeo do X não carregam | aberta |
+| [MINIX PR #390](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/390) | compilar com GCC moderno (binutils gold, LLVM) | aberto |
+| [MINIX PR #391](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/391) | interrupções ligadas cedo antes do `sysexit` | aberto |
+| [MINIX PR #392](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/392) | `pci`/ACPI: pedido de IRQ inválido no barramento raiz | aberto |
+| [MINIX PR #393](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/393) | `mkdir` devolve EEXIST em pasta existente sem permissão | aberto |
+| [MINIX PR #394](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/394) | multinúcleo: fazer o SMP funcionar e escalar (2 a 12 CPUs) | aberto |
+| [MINIX PR #395](https://github.com/Stichting-MINIX-Research-Foundation/minix/pull/395) | drivers de vídeo ligados à `libvgahw` (corrige #388) | aberto |
 | [MINIX issue #362, comentário](https://github.com/Stichting-MINIX-Research-Foundation/minix/issues/362#issuecomment-7850187380) | como compilar com GCC 13 | publicado |
 | [Xfe PR #25](https://github.com/roland65/xfe/pull/25) | `xf_execpath` genérico para sistemas sem `/proc/self/exe` | rascunho |
 | [Xfe PR #26](https://github.com/roland65/xfe/pull/26) | criar a pasta dos favoritos antes de gravar | rascunho |
-| [minix-lab issue #1](https://github.com/Jose-Matheus-Monteiro/minix-lab/issues/1) | acompanhamento dos drivers de vídeo | aberta |
+| [Xfe PR #27](https://github.com/roland65/xfe/pull/27) | `xf_mkpath` aceita pasta que já existe | aberto |
+| [minix-lab issue #1](https://github.com/Jose-Matheus-Monteiro/minix-lab/issues/1) | acompanhamento dos drivers de vídeo | fechada (PR #395) |
 
 O MINIX oficial não recebe commits desde 2018; as contribuições ficam
 registradas para quem procurar a mesma solução.
@@ -252,3 +259,61 @@ fica 0,8% atrás do Linux.
   próximos passos (o cadeado único do kernel é o que mais limita o ganho)
   no [plano](PLANOS.md).
 - Recursos públicos novos: nenhum.
+
+### Pull requests organizados
+
+- As correções foram separadas por assunto em branches próprias, cada uma
+  sobre o `master` oficial, e enviadas como PRs #390 a #395 (tabela no
+  topo). Antes de abrir, o kernel da branch `smp-fixes` foi compilado nas
+  versões normal e multinúcleo.
+- O histórico do minix-lab, do fork e das branches do Xfe foi reescrito
+  sem a linha de coautoria automática. O conteúdo dos commits não mudou,
+  só as mensagens, e por isso os hashes mudaram.
+
+### Cadeado do kernel e escala com muitos núcleos
+
+Medido com 300 `fork`+`exec` por tarefa, dentro do MINIX, com 12 núcleos:
+
+| Etapa | 1 tarefa | 4 tarefas | 12 tarefas |
+|---|---|---|---|
+| Início | 0,61 s | 2,35 s | 6,91 s |
+| Timer do APIC periódico (`534d226a3`) | 0,30 s | 0,95 s | 3,36 s |
+| Cadeado com fila, *ticket lock* (`c68e91598`) | 0,25 s | 0,85 s | 2,38 s |
+| Timer parado fora do cadeado (`911e630dc`) | 0,20 s | 0,44 s | 1,33 s |
+| CPU ociosa espera 50 µs antes de dormir (`7fb55552f`) | 0,08 s | 0,36 s | 1,16 s |
+
+- O timer do APIC era reprogramado a cada tique, e cada escrita no APIC
+  é uma saída para o KVM. Agora roda em modo periódico.
+- O cadeado era um *spinlock* simples: sob disputa, uma CPU podia esperar
+  para sempre. O *ticket lock* atende em ordem de chegada.
+- As CPUs ociosas paravam e religavam o timer segurando o cadeado do
+  kernel. Agora fazem isso fora dele.
+- Uma CPU que fica ociosa olha as filas por 50 µs antes de dormir. Se
+  chega trabalho nesse tempo, não precisa de IPI nem de acordar do `hlt`.
+- Dois bugs achados no caminho: `ptproc` ficava desatualizado quando o
+  CR3 não mudava (`46b7b6cf6`), e uma CPU acordada por interrupção ficava
+  com as tabelas de páginas de boot (`8545a221a`).
+- A espera pelo cadeado na CPU de boot caiu de 61% para uns 10% do tempo.
+- Contas pesadas: 12 juntas levam 21,6 a 23 s contra 10 s de uma. No
+  Linux da máquina, a mesma conta faz 4,2 s contra 10,1 s (2,4 vezes): o
+  limite agora é o processador (2 núcleos rápidos e 8 econômicos), não o
+  MINIX.
+- O "travamento na primeira rodada de 12 contas" não era do kernel: a
+  linha de comando do `paralelo.sh` passava de 255 caracteres, o terminal
+  a cortava e sobrava uma aspa aberta. O script agora usa um laço.
+- Tentativa de espalhar os servidores (VM, PM, VFS) pelas CPUs: achou e
+  corrigiu o bug do `ptproc`, mas apareceram mais dois problemas: um EOI
+  do APIC perdido quando o VM remapeia a memória, e uma corrida entre PM
+  e VFS ("process has two calls"). Foi desfeita, e os servidores
+  continuam na CPU 0. Com as melhorias acima, eles deixaram de ser o
+  gargalo: o VM caiu de 4,66 s para 0,56 s de CPU na rodada de 12 tarefas.
+- Teste de carga de 5 minutos com 24 processos, com o kernel final:
+  passou.
+- `mkdir` numa pasta que já existe, sem permissão no diretório pai,
+  agora diz "File exists", como no NetBSD (`534295802`). Isso fazia o
+  `mkdir -p` do Xfe falhar.
+- Drivers de vídeo: os 14 drivers que usam `vgaHW*` agora são ligados à
+  `libvgahw` (`fcf6f0ff6`). O X abre com o driver vmware sem o
+  `Load "vgahw"` no `vmware.conf`.
+- Recursos públicos novos: nenhum.
+

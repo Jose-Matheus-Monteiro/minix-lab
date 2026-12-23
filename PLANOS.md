@@ -19,7 +19,12 @@ máximo do kernel. Testado com 12 núcleos (os da máquina de desenvolvimento):
 - as 12 CPUs ligam, e o `/proc/cpuinfo` mostra as 12 a 2611 MHz;
 - 12 contas pesadas juntas levam 22,5 s, uma em cada CPU, contra uns 10 s de uma conta sozinha;
 - teste de carga misto (`tools/smp/carga.sh`: fork/exec, cópias com checksum, pipes e contas) por 5 minutos, com 24 processos ao mesmo tempo, sem erros;
-- tela de login, área de trabalho, menu Iniciar e rede funcionam.
+- tela de login, área de trabalho, menu Iniciar e rede funcionam;
+- 300 `fork`+`exec` por tarefa: 0,08 s com 1 tarefa e 1,16 s com 12 (no início eram 0,61 s e 6,91 s);
+- a espera pelo cadeado do kernel na CPU de boot caiu de 61% para uns 10%.
+
+Nas contas pesadas, o MINIX escala como o Linux nesta máquina (2 núcleos
+rápidos e 8 econômicos): o limite agora é o processador.
 
 Com 2 e 4 núcleos: duas contas levam 10,3 s contra 9,3 s de uma, e quatro
 levam 15,9 s contra 9,9 s (em sequência seriam uns 40 s).
@@ -39,6 +44,12 @@ Corrigido, na branch
 | `7ca2689ab` | o ACPI morria com um pedido de IRQ inválido |
 | `c1895bd9f` | o relógio corria 7 vezes rápido demais: o timer do APIC era calibrado errado; agora é medido contra o TSC |
 | `2ea1d0588` | o kernel aceitava no máximo 8 CPUs; agora 16 (entradas de `syscall` e `sysenter` por CPU) |
+| `534d226a3` | o timer do APIC era reprogramado a cada tique (uma saída para o KVM por tique); agora é periódico |
+| `c68e91598` | o cadeado do kernel era um *spinlock* simples, injusto sob disputa; agora é um *ticket lock* |
+| `911e630dc` | as CPUs ociosas paravam e religavam o timer segurando o cadeado |
+| `7fb55552f` | uma CPU ociosa olha as filas por 50 µs antes do `hlt`, sem precisar de IPI |
+| `46b7b6cf6` | `ptproc` não era gravado quando o CR3 não mudava |
+| `8545a221a` | uma CPU acordada por interrupção ficava com as tabelas de páginas de boot |
 | `3f1d7dc5a` | o `pci` lia `pcidev[-1]` para dispositivos do barramento raiz e mandava ao ACPI o pedido inválido (barramento 80, dispositivo 37) |
 
 ### Como compilar e instalar
@@ -73,18 +84,23 @@ cadeado do kernel (`bkl-ring.sh`) e um patch com essa instrumentação
 
 ### Próximos passos
 
-1. **Cadeado único do kernel:** só uma CPU por vez roda código do kernel.
-   Medir quanto as CPUs esperam por ele (`bkl_ticks`) e pensar em cadeados
-   menores. É o que limita o ganho com muitos núcleos (12 contas em 22,5 s,
-   não em 10 s).
-2. **Servidores numa CPU só:** pm, vfs, vm e os drivers rodam todos na CPU
-   de boot. Distribuí-los aliviaria a CPU 0.
-3. **Balanceamento:** um processo só migra quando gasta o quantum inteiro e
+1. **Servidores numa CPU só:** pm, vfs, vm e os drivers rodam todos na CPU
+   de boot. Na tentativa de espalhá-los apareceram dois problemas a
+   resolver antes:
+   - um EOI do APIC se perde quando o VM remapeia o APIC e uma CPU ainda
+     usa as tabelas de páginas de boot (a CPU fica surda, com o ISR preso);
+   - uma corrida entre PM e VFS: "process has two calls".
+   Também é preciso que o RS pare de prender os serviços de boot na CPU 0
+   (`r_cpu = 0`).
+2. **Cadeado único do kernel:** já não é o gargalo nas medições, mas
+   continua sendo um cadeado só. Cadeados menores só valem a pena depois
+   do item 1.
+3. **Telas de depuração (F1..F12):** o `is` compilado com SMP existe em
+   `obj-smp`, mas fica em `/service`, que é comum aos dois boots. Precisa
+   de um jeito de o boot multinúcleo usar o seu próprio `is`.
+4. **Balanceamento:** um processo só migra quando gasta o quantum inteiro e
    a diferença é de 2 processos ocupados.
-4. Um travamento visto uma vez, na primeira rodada de 12 contas logo após
-   o boot; cinco repetições passaram e a causa não foi achada.
-5. Sobra um atraso de 0,8% no relógio, do timer one-shot.
-6. Testar em hardware real (fora do KVM).
+5. Testar em hardware real (fora do KVM).
 
 ## 2. 64 bits (x86-64)
 

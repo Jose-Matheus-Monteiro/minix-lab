@@ -21,7 +21,9 @@ mede() {
   echo "$e - $s" | bc
 }
 
-jobs=""
-for i in $(seq 1 "$N"); do jobs="$jobs awk -f /root/conta.awk >/dev/null &"; done
+# Um laço, e não N cópias do comando: o tty do MINIX corta linhas com mais
+# de ~250 caracteres, e com 12 contas a linha cortada deixava o shell
+# esperando a aspa que fecha (parecia um travamento do sistema).
+jobs="i=0; while [ \$i -lt $N ]; do awk -f /root/conta.awk >/dev/null & i=\$((i+1)); done; wait"
 echo "1 conta:  $(mede 'awk -f /root/conta.awk >/dev/null') s"
-echo "$N contas: $(mede "sh -c '$jobs wait'") s"
+echo "$N contas: $(mede "sh -c '$jobs'") s"
