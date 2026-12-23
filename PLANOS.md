@@ -12,11 +12,17 @@ mib).
 
 ### Situação em 2026-12-23
 
-**Funciona com 2 e 4 núcleos sob KVM.** O sistema liga até a tela de
-login, e contas pesadas rodam em paralelo: duas contas levam quase o tempo
-de uma com 2 núcleos (10,3 s contra 9,3 s), e quatro levam 15,9 s contra
-9,9 s com 4 núcleos (em sequência seriam uns 40 s). Ainda é experimental:
-opção 8 do menu de boot.
+**Funciona e é o padrão do boot.** A VM liga sozinha no modo multinúcleo
+(opção 9 do menu) com todos os núcleos que o `run.sh` passa: até 16, o
+máximo do kernel. Testado com 12 núcleos (os da máquina de desenvolvimento):
+
+- as 12 CPUs ligam, e o `/proc/cpuinfo` mostra as 12 a 2611 MHz;
+- 12 contas pesadas juntas levam 22,5 s, uma em cada CPU, contra uns 10 s de uma conta sozinha;
+- teste de carga misto (`tools/smp/carga.sh`: fork/exec, cópias com checksum, pipes e contas) por 5 minutos, com 24 processos ao mesmo tempo, sem erros;
+- tela de login, área de trabalho, menu Iniciar e rede funcionam.
+
+Com 2 e 4 núcleos: duas contas levam 10,3 s contra 9,3 s de uma, e quatro
+levam 15,9 s contra 9,9 s (em sequência seriam uns 40 s).
 
 Corrigido, na branch
 [`evolucao`](https://github.com/Jose-Matheus-Monteiro/minix/tree/evolucao):
@@ -31,43 +37,54 @@ Corrigido, na branch
 | `01e728b1c` | ao trocar de CPU sem estar rodando, o estado da FPU de um processo ficava na CPU antiga |
 | `3085a28c7` | o `sched` escolhia a CPU de novo a cada chamada, achava a CPU 0 "morta" (contador negativo) e nunca movia processos; agora espalha os processos e migra os que usam muita CPU |
 | `8054755e0` | o ACPI morria com um pedido de IRQ inválido |
+| `6476b3461` | o relógio corria 7 vezes rápido demais: o timer do APIC era calibrado errado; agora é medido contra o TSC |
+| `893626891` | o kernel aceitava no máximo 8 CPUs; agora 16 (entradas de `syscall` e `sysenter` por CPU) |
+| `186634c5a` | o `pci` lia `pcidev[-1]` para dispositivos do barramento raiz e mandava ao ACPI o pedido inválido (barramento 80, dispositivo 37) |
 
-### Como testar
-
-No menu de boot, a opção 8 ("Start MINIX 3 SMP") carrega o kernel e os
-servidores SMP de `/boot/minix/3.4.0-smp`, com `no_apic=0 acpi=1` (o SMP
-exige o APIC) e a saída do kernel na serial. O `run.sh` passa todos os
-núcleos da máquina para a VM (até 8). Compilação separada, sem mexer na
-normal:
+### Como compilar e instalar
 
 ```sh
-# wrapper do nbmake apontando os objetos para obj-smp/
-T=$(ls -d obj.i386/tooldir.*)/bin
-sed "s|/obj.i386,|/../obj-smp,|" $T/nbmake-i386 > obj-smp/nbmake-smp
-for d in kernel servers/pm servers/sched servers/vm servers/rs servers/mib; do
-  (cd src/minix/$d && ../../../obj-smp/nbmake-smp CONFIG_SMP=yes CONFIG_MAX_CPUS=8 obj dependall)
-done
+tools/smp/build-smp.sh        # objetos em obj-smp/, CONFIG_MAX_CPUS=16
 ```
 
-`tools/smp/` tem o que foi usado na depuração: o ciclo de teste
-(`smp-ciclo.sh`), a medição de paralelismo (`paralelo.sh`), a leitura da
+O script compila com `CONFIG_SMP=yes` o kernel, os servidores que dependem
+dele (pm, sched, vm, rs, mib, is) e o `procfs`, monta uma imagem de ramdisk
+com esse `procfs` e gera o driver `memory`, que a leva. No MINIX, eles vão
+para `/boot/minix/3.4.0-smp/` com os nomes `kernel`, `mod02_rs`,
+`mod03_pm`, `mod04_sched`, `mod06_memory`, `mod08_mib` e `mod09_vm`. Os
+outros módulos são os do boot normal. `tools/smp/smp-ciclo.sh` faz a cópia
+e reinicia a VM.
+
+O menu de boot vem de `/etc/boot.cfg.local`, que tem duas entradas: o
+multinúcleo com a saída do kernel na serial (depuração) e o multinúcleo
+normal, que é o padrão. As duas usam `no_apic=0 acpi=1`, porque o SMP
+exige o APIC. Cuidado: o `update_bootcfg` copia `no_apic` e `acpi` do boot
+atual para **todas** as entradas, então rodá-lo de dentro do modo
+multinúcleo liga o APIC também no boot normal.
+
+O `/service/is` (as telas de depuração F1..F12) continua sendo o normal e
+mostra dados errados no modo multinúcleo. Não afeta o resto do sistema.
+
+`tools/smp/` tem também o que foi usado na depuração: a medição de
+paralelismo (`paralelo.sh`), o teste de carga (`carga.sh`), a leitura da
 tabela de processos pela memória da VM (`procdump.py`), o histórico do
 cadeado do kernel (`bkl-ring.sh`) e um patch com essa instrumentação
 (`instrumentacao.patch`).
 
 ### Próximos passos
 
-1. ~~Relógio 7 vezes rápido demais~~: corrigido em `6476b3461` (ver diário).
-   Sobra um atraso de 0,8% do timer one-shot.
-2. **ACPI:** descobrir quem manda o pedido de IRQ inválido (barramento 80,
-   dispositivo 37) no boot com APIC.
-3. Um `procfs` compilado com SMP: o `/proc/cpuinfo` atual mostra lixo na
-   frequência das outras CPUs.
-4. Balanceamento melhor: hoje um processo só migra quando gasta o quantum
-   inteiro e a diferença é de 2 processos ocupados.
-5. Medir o custo do cadeado único do kernel (`bkl_ticks`) e pensar em
-   cadeados menores.
-6. Testar com 8 núcleos e tornar o SMP a opção padrão do boot.
+1. **Cadeado único do kernel:** só uma CPU por vez roda código do kernel.
+   Medir quanto as CPUs esperam por ele (`bkl_ticks`) e pensar em cadeados
+   menores. É o que limita o ganho com muitos núcleos (12 contas em 22,5 s,
+   não em 10 s).
+2. **Servidores numa CPU só:** pm, vfs, vm e os drivers rodam todos na CPU
+   de boot. Distribuí-los aliviaria a CPU 0.
+3. **Balanceamento:** um processo só migra quando gasta o quantum inteiro e
+   a diferença é de 2 processos ocupados.
+4. Um travamento visto uma vez, na primeira rodada de 12 contas logo após
+   o boot; cinco repetições passaram e a causa não foi achada.
+5. Sobra um atraso de 0,8% no relógio, do timer one-shot.
+6. Testar em hardware real (fora do KVM).
 
 ## 2. 64 bits (x86-64)
 

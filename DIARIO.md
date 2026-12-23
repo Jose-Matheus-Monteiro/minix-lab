@@ -207,7 +207,7 @@ Linux. Fica para a próxima rodada, junto com o pedido inválido ao ACPI.
 
 ### Outros
 
-- `run.sh` passa todos os núcleos da máquina para a VM (até 8; `CPUS=n`
+- `run.sh` passa todos os núcleos da máquina para a VM (até 8, depois 16; `CPUS=n`
   muda isso).
 - `rc.local` apaga o `/var/run/xdm.pid` antigo antes de iniciar o xdm:
   depois de um desligamento forçado, o xdm achava que já estava rodando e
@@ -224,3 +224,31 @@ do APIC nas interrupções do PIT e chegava a 140 MHz, mas no KVM ele conta
 a 1 GHz. Agora o timer é medido de novo contra o TSC, numa espera de 10 ms
 (`6476b3461`). Resultado: 59 tiques por segundo, e em 30 s o relógio do MINIX
 fica 0,8% atrás do Linux.
+
+### Todos os núcleos, e multinúcleo como padrão
+
+- O kernel aceitava no máximo 8 CPUs: as entradas de `syscall` e
+  `sysenter` de cada CPU eram escritas à mão até a 7. Agora vão até 16
+  (`893626891`), e o `run.sh` passa até 16 núcleos.
+- Testado com os 12 núcleos da máquina: as 12 CPUs ligam, e 12 contas
+  pesadas juntas levam 22,5 s, uma em cada CPU (uma conta sozinha leva uns
+  10 s).
+- Teste de carga misto (`tools/smp/carga.sh`): processos criando
+  processos, cópias de arquivos com checksum, pipes e contas, 24 ao mesmo
+  tempo por 5 minutos. Passou sem erros. Os erros de cópia que apareceram
+  na primeira tentativa eram o disco cheio (o `/tmp` da VM tem só 22 MB),
+  não o kernel. O teste passou a usar `/usr/tmp`.
+- O pedido inválido ao ACPI vinha do `pci`: para dispositivos do
+  barramento raiz, ele lia `pcidev[-1]` e mandava lixo (barramento 80,
+  dispositivo 37). Corrigido em `186634c5a`. O boot agora sai limpo.
+- O `procfs` do ramdisk passou a ser compilado com SMP: o `/proc/cpuinfo`
+  mostra as 12 CPUs a 2611 MHz, sem lixo.
+- **O multinúcleo virou a opção padrão do boot** (opção 9, com todos os
+  núcleos). A opção 8 é a mesma com a saída do kernel na serial. Testado:
+  a VM liga sozinha, com as 12 CPUs, até a tela de login, e a área de
+  trabalho abre normalmente. O menu fica em `/etc/boot.cfg.local`, e o
+  boot.cfg anterior foi guardado em `/boot.cfg.antes-padrao-smp`.
+- `tools/smp/build-smp.sh` refaz toda a compilação multinúcleo. Detalhes e
+  próximos passos (o cadeado único do kernel é o que mais limita o ganho)
+  no [plano](PLANOS.md).
+- Recursos públicos novos: nenhum.
