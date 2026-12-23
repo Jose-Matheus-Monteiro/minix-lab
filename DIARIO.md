@@ -141,3 +141,42 @@ registradas para quem procurar a mesma solução.
 
 - O boot termina numa tela de login gráfica: o xdm do próprio X do MINIX,
   com o tema MinixNord. Sair da sessão volta para ela (`95a434b`).
+
+## 2026-12-23 — Multinúcleo (SMP)
+
+O plano das duas melhorias grandes (multinúcleo e 64 bits) está em
+[PLANOS.md](PLANOS.md).
+
+### Kernel SMP compilado e ligando as duas CPUs
+
+O suporte a vários núcleos existe no MINIX, mas estava desligado e nem
+compilava. Correções na branch `evolucao` do fork:
+
+- `1f3dd1f01`: compilar com `CONFIG_SMP` (includes de `arch_smp.c` e
+  `bitmap.h`).
+- `d534b85e8`: o `popf` antes do `sysexit` religava as interrupções antes
+  da volta ao processo. Uma interrupção nesse instante deixava o cadeado
+  único do kernel preso (no SMP) e o estado do processo inconsistente.
+  A correção vale também para o kernel normal.
+- `5e25a8367`: `sys_getcpuinfo` copiava a tabela de 8 CPUs para buffers
+  de 1 CPU e zerava a pilha dos drivers (pckbd, at_wini e mfs morriam
+  com EIP=0).
+- `041b5aa20`: os registradores do `sysenter`/`syscall` são por CPU e só
+  eram gravados na CPU de boot; a CPU 1 caía na primeira chamada.
+- O SMP precisa do APIC, e o APIC precisa do ACPI antes do PCI: a opção
+  de boot 8 usa `no_apic=0 acpi=1`.
+
+Situação: as duas CPUs ligam, o boot passa do VFS e o `init` roda na
+CPU 1, mas as respostas dos servidores (CPU 0) para ele não chegam e o
+boot para. É o próximo bug a investigar. As ferramentas de depuração
+estão em `tools/smp/`.
+
+### Outros
+
+- `run.sh` passa todos os núcleos da máquina para a VM (até 8; `CPUS=n`
+  muda isso).
+- `rc.local` apaga o `/var/run/xdm.pid` antigo antes de iniciar o xdm:
+  depois de um desligamento forçado, o xdm achava que já estava rodando e
+  a tela de login não aparecia.
+- Recursos públicos novos: nenhum (a depuração usou o monitor do QEMU e o
+  gdb).

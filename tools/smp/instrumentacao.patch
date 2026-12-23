@@ -1,0 +1,115 @@
+diff --git a/minix/kernel/arch/i386/arch_system.c b/minix/kernel/arch/i386/arch_system.c
+index 8316d3e01..894378ac2 100644
+--- a/minix/kernel/arch/i386/arch_system.c
++++ b/minix/kernel/arch/i386/arch_system.c
+@@ -578,9 +578,14 @@ void retry_sysexit(void)
+ 	NOT_REACHABLE;
+ }
+ 
++/* DEBUG SMP (temporary) */
++struct pc0dbg { u32_t pc, sp, style, n; } pc0dbg[NR_TASKS + NR_PROCS];
++
+ void restore_user_context(struct proc *p)
+ {
+ 	int trap_style = p->p_seg.p_kern_trap_style;
++	{ struct pc0dbg *d = &pc0dbg[proc_nr(p) + NR_TASKS];
++	  d->pc = p->p_reg.pc; d->sp = p->p_reg.sp; d->style = trap_style; d->n++; }
+ #if 0
+ #define TYPES 10
+ 	static int restores[TYPES], n = 0;
+diff --git a/minix/kernel/arch/i386/exception.c b/minix/kernel/arch/i386/exception.c
+index 3317ebbbd..d8e333c29 100644
+--- a/minix/kernel/arch/i386/exception.c
++++ b/minix/kernel/arch/i386/exception.c
+@@ -58,6 +58,24 @@ static void pagefault( struct proc *pr,
+ 
+ 	pagefaultcr2 = read_cr2();
+ 
++	/* DEBUG SMP (temporary): who jumped to address 0? */
++	if (!is_nested && frame->eip == 0) {
++		u32_t *usp = (u32_t *) frame->esp;
++		printf("PC0DBG %s/%d esp=%lx cr3=%lx eax=%lx ebx=%lx ecx=%lx edx=%lx ebp=%lx\n",
++			pr->p_name, pr->p_endpoint, (unsigned long) frame->esp,
++			(unsigned long) read_cr3(), (unsigned long) pr->p_reg.retreg,
++			(unsigned long) pr->p_reg.bx, (unsigned long) pr->p_reg.cx,
++			(unsigned long) pr->p_reg.dx, (unsigned long) pr->p_reg.fp);
++		{ extern struct pc0dbg { u32_t pc, sp, style, n; } pc0dbg[];
++		  struct pc0dbg *d = &pc0dbg[proc_nr(pr) + NR_TASKS];
++		  printf("PC0DBG last restore: pc=%lx sp=%lx style=%lu n=%lu cpu=%u\n",
++			(unsigned long) d->pc, (unsigned long) d->sp, (unsigned long) d->style,
++			(unsigned long) d->n, pr->p_cpu); }
++		printf("PC0DBG stack: %lx %lx %lx %lx %lx %lx %lx %lx\n",
++			(unsigned long) usp[0], (unsigned long) usp[1], (unsigned long) usp[2], (unsigned long) usp[3],
++			(unsigned long) usp[4], (unsigned long) usp[5], (unsigned long) usp[6], (unsigned long) usp[7]);
++	}
++
+ #if 0
+ 	printf("kernel: pagefault in pr %d, addr 0x%lx, his cr3 0x%lx, actual cr3 0x%lx\n",
+ 		pr->p_endpoint, pagefaultcr2, pr->p_seg.p_cr3, read_cr3());
+diff --git a/minix/kernel/clock.c b/minix/kernel/clock.c
+index 3260e60a1..c7e93dd95 100644
+--- a/minix/kernel/clock.c
++++ b/minix/kernel/clock.c
+@@ -67,6 +67,8 @@ init_clock(void)
+  * The boot processor's timer interrupt handler. In addition to non-boot cpus
+  * it keeps real time and notifies the clock task if need be.
+  */
++volatile unsigned dbg_tmr[16];
++
+ int timer_int_handler(void)
+ {
+ 	/* Update user and system accounting times. Charge the current process
+@@ -77,6 +79,7 @@ int timer_int_handler(void)
+ 	 */
+ 
+ 	struct proc * p, * billp;
++	{ extern volatile unsigned dbg_tmr[16]; dbg_tmr[cpuid * 2]++; }
+ 
+ 	/* FIXME watchdog for slave cpus! */
+ #ifdef USE_WATCHDOG
+@@ -168,6 +171,7 @@ int timer_int_handler(void)
+ 	}
+ 
+ 	arch_timer_int_handler();
++	{ extern volatile unsigned dbg_tmr[16]; dbg_tmr[cpuid * 2 + 1]++; }
+ 
+ 	return(1);					/* reenable interrupts */
+ }
+diff --git a/minix/kernel/smp.c b/minix/kernel/smp.c
+index 1a6c86de2..cb939dad8 100644
+--- a/minix/kernel/smp.c
++++ b/minix/kernel/smp.c
+@@ -25,6 +25,8 @@ static struct sched_ipi_data  sched_ipi_data[CONFIG_MAX_CPUS];
+ static volatile unsigned ap_cpus_booted;
+ 
+ SPINLOCK_DEFINE(big_kernel_lock)
++void * volatile bkl_dbg_ring[64];
++volatile unsigned bkl_dbg_idx;
+ SPINLOCK_DEFINE(boot_lock)
+ 
+ void wait_for_APs_to_finish_booting(void)
+diff --git a/minix/kernel/spinlock.h b/minix/kernel/spinlock.h
+index 7cfee2d9e..a7a3c2129 100644
+--- a/minix/kernel/spinlock.h
++++ b/minix/kernel/spinlock.h
+@@ -37,7 +37,18 @@ void arch_spinlock_unlock(atomic_t * sl);
+ 
+ #endif /* CONFIG_SMP */
+ 
+-#define BKL_LOCK()	spinlock_lock(&big_kernel_lock)
+-#define BKL_UNLOCK()	spinlock_unlock(&big_kernel_lock)
++#if defined(CONFIG_SMP) && !defined(__ASSEMBLY__)
++extern void * volatile bkl_dbg_ring[64];
++extern volatile unsigned bkl_dbg_idx;
++#define BKL_DBG(tag) do { __label__ l_; l_: { unsigned i_ = bkl_dbg_idx; \
++	bkl_dbg_ring[(i_%21)*3] = (void*)((tag) | (cpuid << 4)); \
++	bkl_dbg_ring[(i_%21)*3+1] = &&l_; \
++	bkl_dbg_ring[(i_%21)*3+2] = __builtin_return_address(0); \
++	bkl_dbg_idx = i_ + 1; } } while (0)
++#else
++#define BKL_DBG(tag)
++#endif
++#define BKL_LOCK()	do { spinlock_lock(&big_kernel_lock); BKL_DBG(1); } while (0)
++#define BKL_UNLOCK()	do { BKL_DBG(2); spinlock_unlock(&big_kernel_lock); } while (0)
+ 
+ #endif /* __SPINLOCK_H__ */

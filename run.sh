@@ -9,6 +9,9 @@
 # (driver vmware do X: aceleração 2D e cursor por hardware).
 # Controlador de disco: DISK=ide (padrão, driver at_wini), DISK=virtio
 # (driver virtio_blk, detectado sozinho) ou DISK=ahci (exige ahci=yes no boot).
+# Núcleos: por padrão a VM recebe todos os da máquina (até 8, o máximo do
+# kernel SMP); CPUS=n escolhe outro número. O kernel normal usa só um; os
+# demais ficam parados até o boot pela opção SMP do menu (experimental).
 cd "$(dirname "$0")"
 # Se for chamado de dentro do VS Code (snap), remove as variáveis que fazem o
 # QEMU carregar bibliotecas GTK/glibc do snap e quebrar.
@@ -28,7 +31,9 @@ case "${DISK:-ide}" in
   ahci)   DRIVE=(-drive "file=$IMG,format=raw,if=none,id=d0" -device ahci,id=ahci -device ide-hd,drive=d0,bus=ahci.0) ;;
   *) echo "DISK deve ser ide, virtio ou ahci" >&2; exit 1 ;;
 esac
-exec qemu-system-i386 -accel "${ACCEL:-kvm}" -m 1024M \
+CPUS=${CPUS:-$(nproc)}
+[ "$CPUS" -gt 8 ] && CPUS=8
+exec qemu-system-i386 -accel "${ACCEL:-kvm}" -m 1024M -smp "$CPUS" \
   -display gtk,zoom-to-fit=on -vga "${VGA:-std}" \
   "${DRIVE[@]}" \
   -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2323-:23 -device e1000,netdev=n0 \

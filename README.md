@@ -10,7 +10,7 @@ Este repositório guarda o resto: scripts para rodar a VM, o tema do desktop,
 os ports de programas e a documentação.
 
 O que foi feito, passo a passo, e os recursos públicos usados estão no
-[diário do projeto](DIARIO.md).
+[diário do projeto](DIARIO.md). Os planos de multinúcleo e 64 bits estão em [PLANOS.md](PLANOS.md).
 
 ![](https://img.shields.io/badge/MINIX-3.4.0-blue) ![](https://img.shields.io/badge/arch-i386-lightgrey)
 

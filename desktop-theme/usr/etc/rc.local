@@ -4,6 +4,9 @@
 case "$1" in
 start)
 	if [ -x /usr/X11R7/bin/xdm ]; then
+		# O MINIX não limpa /var/run no boot: um xdm.pid de antes de um
+		# desligamento forçado faria o xdm achar que já está rodando.
+		rm -f /var/run/xdm.pid
 		( sleep 8; /usr/X11R7/bin/xdm ) </dev/null >/dev/null 2>&1 &
 	fi
 	;;
