@@ -57,8 +57,8 @@ cadeado do kernel (`bkl-ring.sh`) e um patch com essa instrumentação
 
 ### Próximos passos
 
-1. **Relógio:** no modo multinúcleo o relógio do MINIX corre umas 6 vezes
-   mais rápido que o real (uma conta de 1,9 s aparece como 10,7 s).
+1. ~~Relógio 7 vezes rápido demais~~: corrigido em `6476b3461` (ver diário).
+   Sobra um atraso de 0,8% do timer one-shot.
 2. **ACPI:** descobrir quem manda o pedido de IRQ inválido (barramento 80,
    dispositivo 37) no boot com APIC.
 3. Um `procfs` compilado com SMP: o `/proc/cpuinfo` atual mostra lixo na

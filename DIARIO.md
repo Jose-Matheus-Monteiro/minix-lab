@@ -214,3 +214,13 @@ Linux. Fica para a próxima rodada, junto com o pedido inválido ao ACPI.
   a tela de login não aparecia.
 - Recursos públicos novos: nenhum (a depuração usou o monitor do QEMU e o
   gdb).
+
+### Relógio do modo multinúcleo
+
+O relógio do MINIX corria 7 vezes rápido demais quando o tique vinha do
+timer do APIC (sempre no SMP). Medindo pelo monitor do QEMU, o kernel
+contava 413 tiques por segundo em vez de 60. A calibração lia o contador
+do APIC nas interrupções do PIT e chegava a 140 MHz, mas no KVM ele conta
+a 1 GHz. Agora o timer é medido de novo contra o TSC, numa espera de 10 ms
+(`6476b3461`). Resultado: 59 tiques por segundo, e em 30 s o relógio do MINIX
+fica 0,8% atrás do Linux.
