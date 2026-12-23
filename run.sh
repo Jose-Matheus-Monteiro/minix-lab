@@ -9,7 +9,7 @@
 # (driver vmware do X: aceleração 2D e cursor por hardware).
 # Controlador de disco: DISK=ide (padrão, driver at_wini), DISK=virtio
 # (driver virtio_blk, detectado sozinho) ou DISK=ahci (exige ahci=yes no boot).
-# Núcleos: por padrão a VM recebe todos os da máquina (até 8, o máximo do
+# Núcleos: por padrão a VM recebe todos os da máquina (até 16, o máximo do
 # kernel SMP); CPUS=n escolhe outro número. O kernel normal usa só um; os
 # demais ficam parados até o boot pela opção SMP do menu (experimental).
 cd "$(dirname "$0")"
@@ -32,7 +32,7 @@ case "${DISK:-ide}" in
   *) echo "DISK deve ser ide, virtio ou ahci" >&2; exit 1 ;;
 esac
 CPUS=${CPUS:-$(nproc)}
-[ "$CPUS" -gt 8 ] && CPUS=8
+[ "$CPUS" -gt 16 ] && CPUS=16
 exec qemu-system-i386 -accel "${ACCEL:-kvm}" -m 1024M -smp "$CPUS" \
   -display gtk,zoom-to-fit=on -vga "${VGA:-std}" \
   "${DRIVE[@]}" \
