@@ -53,6 +53,8 @@ Corrigido, na branch
 | `37590be85` | depois de entregar uma mensagem assíncrona, o kernel regravava a entrada inteira na tabela de quem enviou, com o `flags` primeiro; com o remetente rodando em outra CPU, a entrada reaproveitada ficava misturada e o pedido ia para o servidor errado |
 | `71cb98bde` | o VFS acordava um processo que fechava um socket antes de terminar o `close` ("process has two calls") |
 | `9d5a58dca` | PM e VFS rodam em CPUs próprias (1 e 2); o RS não prende mais os serviços de boot na CPU 0 |
+| `3ae8af3a8` | o VM também roda numa CPU própria (3) |
+| `25f6e644d` | os IPIs que acordam outra CPU são enviados depois de soltar o cadeado do kernel |
 | `3f1d7dc5a` | o `pci` lia `pcidev[-1]` para dispositivos do barramento raiz e mandava ao ACPI o pedido inválido (barramento 80, dispositivo 37) |
 
 ### Como compilar e instalar
@@ -91,16 +93,19 @@ cadeado do kernel (`bkl-ring.sh`) e um patch com essa instrumentação
 
 ### Próximos passos
 
-1. **VM na CPU de boot:** PM e VFS já rodam em CPUs próprias, mas o VM
-   continua na CPU 0. Quando ele liga a paginação, o kernel muda o
-   endereço do APIC, e uma CPU que ainda usa as tabelas de páginas de boot
-   manda o EOI para o lugar errado e fica surda. As medições mostram que o
-   VM não é mais o gargalo (0,56 s de CPU em 12 tarefas de fork/exec).
-2. **Cadeado único do kernel:** já não é o gargalo nas medições, mas
-   continua sendo um cadeado só.
-3. **Balanceamento:** um processo só migra quando gasta o quantum inteiro e
-   a diferença é de 2 processos ocupados.
-4. Testar em hardware real (fora do KVM).
+O balanceamento já põe uma conta pesada em cada CPU, e com contas o MINIX
+escala como o Linux nesta máquina. O que ainda não escala é a criação de
+processos: 12 laços de `fork`+`exec` levam 12 vezes o tempo de um. Todo
+`fork`, `exec` e `exit` passa pelo VM, que atende um pedido por vez e já
+fica ocupado o tempo todo; na CPU dele, 36% do tempo é espera pelo
+cadeado do kernel (`tools/smp/bkl-tempo.py` mede isso).
+
+1. **VM com várias threads**, ou partes do trabalho de `fork` feitas sem
+   passar por ele. É uma mudança grande no servidor de memória.
+2. **Cadeados menores no kernel:** permitir que as cópias de memória entre
+   processos (`phys_copy`, `lin_lin_copy`) rodem sem o cadeado único,
+   protegendo só os processos envolvidos.
+3. Testar em hardware real (fora do KVM).
 
 ## 2. 64 bits (x86-64)
 

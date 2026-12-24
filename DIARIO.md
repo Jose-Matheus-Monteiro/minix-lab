@@ -360,3 +360,24 @@ Medido com 300 `fork`+`exec` por tarefa, dentro do MINIX, com 12 núcleos:
   já terminou.
 - Recursos públicos novos: nenhum.
 
+### VM numa CPU própria e o que limita a criação de processos
+
+- O VM agora roda na CPU 3 (`3ae8af3a8`), junto com PM (1) e VFS (2). O
+  problema do APIC que o prendia na CPU 0 não apareceu mais depois das
+  correções anteriores. Testado: três boots e 5 minutos de carga sem erros.
+- Balanceamento: com 12 contas pesadas, há uma em cada CPU (amostrado pelo
+  monitor do QEMU). As 12 levam 23,9 s contra 10,1 s de uma (2,36 vezes);
+  o Linux da máquina faz 2,4 vezes.
+- A criação de processos não escala: 1 laço faz um `fork`+`exec` a cada
+  0,33 ms, e 12 laços também. Medido com `tools/smp/bkl-tempo.py` (novo) e
+  amostras das CPUs: as CPUs de usuário ficam 77% ociosas, e a CPU do VM
+  passa 36% do tempo esperando o cadeado do kernel. O VM atende um pedido
+  por vez e está no caminho de todo `fork`, `exec` e `exit`.
+- Melhoria pequena (`25f6e644d`): os IPIs que acordam outra CPU passaram
+  a ser enviados depois de soltar o cadeado, porque cada envio é uma saída
+  para o KVM. 12 laços: de 1,23–1,38 s para 1,11–1,18 s. Teste de carga
+  passou.
+- Os próximos passos (VM com várias threads, cadeados menores no kernel)
+  são mudanças grandes, descritas no plano.
+- Recursos públicos novos: nenhum.
+
